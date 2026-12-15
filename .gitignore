@@ -1,0 +1,56 @@
+# Proprietary game assets, ROMs, dumps, and references (NEVER commit)
+assets/
+data/
+reference/
+_archive/
+resources/
+third_party/SDL2-*/
+
+# Build artifacts
+build/
+out/
+*.exe
+*.dll
+*.app
+*.lib
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.log
+*.cfl
+*.xff
+*.gdi
+*.bin
+*.raw
+*.iso
+*.rar
+*.7z
+*.zip
+*.sis
+*.sisx
+
+# IDE / OS
+.vscode/
+.vs/
+.idea/
+*.suo
+*.user
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Keep AI workspace files and internal deliberations strictly local
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+.agents/
+PROJECT_CONTEXT.md
+CHARTER.md
+specs/
+docs/audit/
