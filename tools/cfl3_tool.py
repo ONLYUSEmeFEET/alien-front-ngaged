@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Fathammer X-Forge CFL3 archive inspector and unpacker.
+"""Fathammer X-Forge CFL3 archive inspector, unpacker, and repacker.
 
 Verified against Alien Front (N-Gage) AFO.cfl:
-  Header (20 bytes):
+  Header (12 bytes):
     0x00: 4s  magic ("CFL3")
     0x04: u32 toc_offset
     0x08: u32 toc_uncompressed_size
-    0x0C: u32 header_field_0c
-    0x10: u32 header_field_10
+  Data blocks starting at offset 0x0C:
+    If comp_type == 0: u32 raw_size, followed by raw bytes of length raw_size
+    If comp_type == 1: u32 block_size (4 + len(zlib_no_adler)), u32 uncompressed_size, zlib stream (without Adler-32 trailer)
   TOC block at toc_offset:
     +0x00: u32 comp_id (0=raw, 1=zlib/deflate)
-    +0x04: u32 compressed_size
+    +0x04: u32 block_size (4 + len(zlib_no_adler))
     +0x08: u32 uncompressed_size
     +0x0C: compressed/raw TOC bytes
   TOC entries (packed sequentially):
@@ -19,9 +20,6 @@ Verified against Alien Front (N-Gage) AFO.cfl:
     u32 comp_type (0=stored, 1=zlib/deflate)
     u16 name_len
     bytes[name_len] path (ASCII, forward slashes)
-  Data blocks at file_offset:
-    If comp_type == 0: u32 raw_size, followed by raw bytes of length raw_size
-    If comp_type == 1: u32 compressed_size, u32 uncompressed_size, zlib stream
   Footer (8 bytes at EOF):
     u32 total_file_size
     4s  "3CFL"
@@ -172,6 +170,80 @@ def cmd_unpack(args):
     )
 
 
+def pack_cfl3(items, output_path: str, compress_level: int = 9):
+    """Pack a list of (name, raw_bytes, comp_type) tuples into a valid X-Forge CFL3 archive.
+
+    comp_type: 0 = stored raw, 1 = zlib (Fathammer CFL3 format without Adler-32 trailer).
+    """
+    out = bytearray(12)  # Placeholder for 12-byte CFL3 header
+    toc_entries = []
+
+    for name, raw_bytes, comp_type in items:
+        norm = name.replace("\\", "/").lstrip("/")
+        entry_off = len(out)
+        usz = len(raw_bytes)
+        if comp_type == 0:
+            out.extend(struct.pack("<I", usz))
+            out.extend(raw_bytes)
+        else:
+            zfull = zlib.compress(raw_bytes, compress_level)
+            zbody = zfull[:-4]  # Fathammer CFL3 omits the 4-byte Adler-32 trailer
+            if len(zbody) + 8 >= usz + 4:
+                # Store raw if compression does not save space
+                comp_type = 0
+                out.extend(struct.pack("<I", usz))
+                out.extend(raw_bytes)
+            else:
+                comp_type = 1
+                out.extend(struct.pack("<II", 4 + len(zbody), usz))
+                out.extend(zbody)
+        toc_entries.append((usz, entry_off, comp_type, norm.encode("ascii")))
+
+    toc_buf = bytearray()
+    for usz, entry_off, comp_type, name_b in toc_entries:
+        toc_buf.extend(struct.pack("<IIIH", usz, entry_off, comp_type, len(name_b)))
+        toc_buf.extend(name_b)
+
+    toc_off = len(out)
+    toc_usz = len(toc_buf)
+    ztoc = zlib.compress(bytes(toc_buf), compress_level)[:-4]
+    out.extend(struct.pack("<III", 1, 4 + len(ztoc), toc_usz))
+    out.extend(ztoc)
+
+    total_size = len(out) + 8
+    out.extend(struct.pack("<I4s", total_size, b"3CFL"))
+    struct.pack_into("<4sII", out, 0, b"CFL3", toc_off, toc_usz)
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    with open(output_path, "wb") as f:
+        f.write(out)
+    return {
+        "file_size": total_size,
+        "entry_count": len(toc_entries),
+        "toc_offset": toc_off,
+        "toc_uncompressed_size": toc_usz,
+    }
+
+
+def cmd_pack(args):
+    items = []
+    root = os.path.abspath(args.input_dir)
+    for dirpath, _, filenames in os.walk(root):
+        for fn in sorted(filenames):
+            if fn == "_cfl3_manifest.json":
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, root).replace("\\", "/")
+            with open(full, "rb") as f:
+                raw = f.read()
+            items.append((rel, raw, 0 if args.store else 1))
+    items.sort(key=lambda x: x[0])
+    meta = pack_cfl3(items, args.output)
+    print(
+        f"Packed {meta['entry_count']} entries into {args.output} ({meta['file_size']} bytes, toc_off=0x{meta['toc_offset']:X})"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Fathammer X-Forge CFL3 tool")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -184,6 +256,12 @@ def main():
     p_unp.add_argument("archive")
     p_unp.add_argument("output")
     p_unp.set_defaults(func=cmd_unpack)
+
+    p_pack = sub.add_parser("pack", help="Pack a directory into a CFL3 archive")
+    p_pack.add_argument("input_dir")
+    p_pack.add_argument("output")
+    p_pack.add_argument("--store", action="store_true", help="Store entries uncompressed")
+    p_pack.set_defaults(func=cmd_pack)
 
     args = parser.parse_args()
     args.func(args)

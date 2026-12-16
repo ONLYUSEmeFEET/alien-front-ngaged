@@ -1,0 +1,23 @@
+# Explore unmodified AF.APP screens: Splash -> Main Menu -> Single Player -> City
+# Let Nokia/Sega/WoW/Lavastorm/Fathammer splashes advance with taps
+50 shot splash_nokia
+70 tap 5
+100 shot splash_2
+120 tap 5
+150 shot splash_3
+170 tap 5
+200 shot splash_4
+220 tap 5
+250 shot splash_5
+270 tap 5
+320 shot main_menu
+350 tap 5
+390 shot after_menu_1
+420 tap 5
+460 shot after_menu_2
+490 tap 5
+530 shot after_menu_3
+560 tap 5
+620 shot after_menu_4
+660 tap 5
+740 shot after_menu_5

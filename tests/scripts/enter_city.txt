@@ -1,0 +1,24 @@
+# Drive unmodified AF.APP from Splash -> Main Menu (CAMPAIGN) -> Side -> Vehicle -> Difficulty -> Overworld -> 3D City!
+# Let splashes finish (by frame ~680 we are on Main Menu with CAMPAIGN highlighted)
+700 shot s01_main_menu
+710 tap LSK
+760 shot s02_after_campaign
+770 tap LSK
+820 shot s03_after_2
+830 tap LSK
+880 shot s04_after_3
+890 tap LSK
+940 shot s05_after_4
+950 tap LSK
+1020 shot s06_after_5
+1030 tap LSK
+1100 shot s07_after_6
+# Hold UP + FIRE to drive and shoot in 3D city!
+1120 press UP
+1130 tap 5
+1160 shot s08_gameplay_1
+1200 release UP
+1205 press RIGHT
+1220 tap 5
+1250 shot s09_gameplay_2
+1260 release RIGHT

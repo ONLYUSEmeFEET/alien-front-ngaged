@@ -1,0 +1,15 @@
+# Second replay: select ALIEN faction and browse alien vehicles + enter level
+710 tap LSK
+760 tap RIGHT
+780 shot alien_race_select
+790 tap LSK
+840 shot alien_vehicle_1
+850 tap RIGHT
+880 shot alien_vehicle_2
+890 tap LSK
+940 shot alien_briefing
+950 tap LSK
+1060 press UP
+1080 tap 5
+1140 shot alien_gameplay_1
+1160 release UP

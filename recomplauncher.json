@@ -1,0 +1,177 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Alien Front (Nokia N-Gage) Restoration",
+  "repo": "ONLYUSEmeFEET/alien-front-ngaged",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Alien Front (Nokia N-Gage Beta v0.5) Folder",
+      "help": "Select the folder containing AF.APP and AFO.cfl from your legally owned Nokia N-Gage Alien Front Beta v0.5 copy (for example System/Apps/AFO). Your original folder is never modified.",
+      "role": "game",
+      "formats": [
+        { "type": "folder" }
+      ],
+      "check": {
+        "file": "AF.APP"
+      }
+    }
+  ],
+  "start": {
+    "program": ["AlienFront_x64.exe"],
+    "args": ["--game-dir", "{input:game}"]
+  },
+  "saves": [
+    "{install}/saves",
+    "{install}/saves_p2",
+    "{install}/afo_settings.ini"
+  ],
+  "looks": {
+    "lines": 208
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        { "path": "{install}/afo_settings.ini" }
+      ],
+      "new": {
+        "Settings/arcade_mode": "0",
+        "Settings/render_mode": "0",
+        "Settings/fps_60": "0",
+        "Settings/audio_pack": "1",
+        "Settings/fullscreen": "0",
+        "Settings/integer_scale": "0",
+        "Controls/key_p1_up": "W",
+        "Controls/key_p1_down": "S",
+        "Controls/key_p1_left": "A",
+        "Controls/key_p1_right": "D",
+        "Controls/key_p1_strafe_l": "Q",
+        "Controls/key_p1_strafe_r": "E",
+        "Controls/key_p1_fire": "Space",
+        "Controls/key_p1_missile": "Left Ctrl",
+        "Controls/key_p1_select": "Return",
+        "Controls/key_p1_back": "Backspace",
+        "Controls/key_p1_alt_up": "Up",
+        "Controls/key_p1_alt_down": "Down",
+        "Controls/key_p1_alt_left": "Left",
+        "Controls/key_p1_alt_right": "Right",
+        "Controls/key_p1_alt_strafe_l": "Keypad 4",
+        "Controls/key_p1_alt_strafe_r": "Keypad 6",
+        "Controls/key_p1_alt_fire": "Keypad 5",
+        "Controls/key_p1_alt_missile": "Keypad 7",
+        "Controls/key_p1_alt_select": "Keypad Enter",
+        "Controls/key_p1_alt_back": "Keypad -",
+        "Controls/key_p2_up": "Up",
+        "Controls/key_p2_down": "Down",
+        "Controls/key_p2_left": "Left",
+        "Controls/key_p2_right": "Right",
+        "Controls/key_p2_strafe_l": "Keypad 4",
+        "Controls/key_p2_strafe_r": "Keypad 6",
+        "Controls/key_p2_fire": "Keypad 5",
+        "Controls/key_p2_missile": "Keypad 7",
+        "Controls/key_p2_select": "Keypad Enter",
+        "Controls/key_p2_back": "Keypad -"
+      }
+    }
+  ],
+  "folders": {
+    "saves": [
+      { "path": "{install}/saves" }
+    ],
+    "logs": [
+      { "path": "{install}" }
+    ],
+    "mods": [
+      { "path": "{install}/packs" }
+    ]
+  },
+  "exit_codes": {
+    "2": "Canonical Alien Front Beta v0.5 files (AF.APP and AFO.cfl) were not found or did not match the expected SHA-256 hash. Select your folder containing AF.APP and AFO.cfl on the game page."
+  },
+  "settings": [
+    {
+      "id": "game_mode",
+      "label": "Game Mode",
+      "help": "Original Alien Front runs the restored N-Gage campaigns and title screen. Arcade Mode switches to the endless 4-stage Arcade loop. Toggle live in F10.",
+      "group": "Gameplay",
+      "choices": [
+        { "label": "Original Alien Front (Campaign)", "set": { "Settings/arcade_mode": "0" } },
+        { "label": "Alien Front Arcade", "set": { "Settings/arcade_mode": "1" } }
+      ],
+      "defaults": { "Settings/arcade_mode": "0" }
+    },
+    {
+      "id": "splitscreen",
+      "label": "Local Split-Screen",
+      "help": "Start directly in 2P side-by-side local split-screen with P1 and P2 inheriting all active options. Toggle live at any time with F9.",
+      "group": "Gameplay",
+      "in": "args",
+      "choices": [
+        { "label": "Off (1P)", "args": [] },
+        { "label": "2P Split-Screen", "args": ["--splitscreen"] }
+      ],
+      "defaults": { "splitscreen": "Off (1P)" }
+    },
+    {
+      "id": "render_mode",
+      "label": "Internal Resolution",
+      "help": "Authentic preserves the native 176x208 N-Gage framebuffer. 2x Hi-Res renders 352x416, and Widescreen renders 368x208 (16:9).",
+      "group": "Display",
+      "choices": [
+        { "label": "Authentic N-Gage (176x208)", "set": { "Settings/render_mode": "0" } },
+        { "label": "2x Hi-Res (352x416)", "set": { "Settings/render_mode": "1" } },
+        { "label": "16:9 Widescreen (368x208)", "set": { "Settings/render_mode": "2" } }
+      ],
+      "defaults": { "Settings/render_mode": "0" }
+    },
+    {
+      "id": "framerate",
+      "label": "Frame Rate",
+      "help": "30 FPS matches original N-Gage pacing. 60 FPS enables smooth PC frame pacing.",
+      "group": "Display",
+      "choices": [
+        { "label": "30 FPS (Authentic)", "set": { "Settings/fps_60": "0" } },
+        { "label": "60 FPS (Smooth)", "set": { "Settings/fps_60": "1" } }
+      ],
+      "defaults": { "Settings/fps_60": "0" }
+    },
+    {
+      "id": "window",
+      "label": "Display Mode",
+      "help": "Windowed opens a resizable window. Borderless Fullscreen fills your monitor. Toggle live with Alt+Enter.",
+      "group": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "Settings/fullscreen": "0" } },
+        { "label": "Borderless Fullscreen", "set": { "Settings/fullscreen": "1" } }
+      ],
+      "defaults": { "Settings/fullscreen": "0" }
+    },
+    {
+      "id": "audio_pack",
+      "label": "Custom Audio Pack (packs/)",
+      "help": "When optional Dreamcast WAV tracks are placed in packs/, automatically enables them and mutes the Nokia XM music.",
+      "group": "Audio",
+      "choices": [
+        { "label": "Enabled (Auto-Detect packs/)", "set": { "Settings/audio_pack": "1" } },
+        { "label": "Disabled (Nokia N-Gage Audio)", "set": { "Settings/audio_pack": "0" } }
+      ],
+      "defaults": { "Settings/audio_pack": "1" }
+    }
+  ],
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves Folder",
+      "help": "Opens your campaign saves and Arcade high scores folder.",
+      "open": "saves"
+    },
+    {
+      "id": "packs",
+      "label": "Audio Packs Folder",
+      "help": "Opens the optional packs/ folder for user-imported Dreamcast WAV music and voice packs.",
+      "open": "mods"
+    }
+  ]
+}

@@ -1,14 +1,23 @@
 # Proprietary game assets, ROMs, dumps, and references (NEVER commit)
 assets/
 data/
+packs/
 reference/
 _archive/
 resources/
 third_party/SDL2-*/
 
-# Build artifacts
+# Build & runtime artifacts
 build/
+dist/
 out/
+legacy/
+saves/
+saves_p2/
+saves_det/
+saves_det_p2/
+shots/
+afo_settings.ini
 *.exe
 *.dll
 *.app
