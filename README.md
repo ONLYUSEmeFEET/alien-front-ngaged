@@ -2,6 +2,8 @@
 
 Native Windows x64 static recompilation and Nokia N-Gage restoration for the canceled Sega / Lavastorm Engineering prototype **Alien Front** (N-Gage Beta v0.5). It runs the original game natively on Windows 11 with zero ARM emulation, restores 1v1 multiplayer (LAN and local split-screen), unlocks cut 3D models, hangars, and voices, adds Arcade Mode, and ships a standalone `.bps` patcher for original N-Gage files.
 
+*AI Disclosure: Developed with AI assistance from Gemini 4 (Gemini 4 Neon) in Google Antigravity.*
+
 <p align="center">
   <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 </p>
@@ -136,4 +138,4 @@ cmake --build build -j 8
 
 For the full binary lifting architecture, memory maps, E32/XForge hooks, N-Gage ARMv4 patch tables, and automated A/B verification commands, see [docs/internals.md](docs/internals.md).
 
-Created by [ONLYUSEmeFEET](https://github.com/ONLYUSEmeFEET). Released under the [MIT License](LICENSE).
+Created by [ONLYUSEmeFEET](https://github.com/ONLYUSEmeFEET) with AI assistance from Gemini 4 (Gemini 4 Neon) in Google Antigravity. Released under the [MIT License](LICENSE).
