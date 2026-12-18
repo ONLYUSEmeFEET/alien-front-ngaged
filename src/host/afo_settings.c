@@ -219,8 +219,11 @@ void afo_settings_defaults(AfoSettings *s, bool deterministic) {
         s->render_mode    = AFO_RENDER_AUTHENTIC;
         s->fps_60         = false;
         s->audio_pack     = false;
-        s->fullscreen     = false;
+    s->fullscreen     = false;
         s->integer_scale  = true;
+        s->display_filter = AFO_FILTER_NONE;
+        s->lcd_grid       = 60;
+        s->lcd_tone       = 40;
     } else {
         /* Interactive defaults: Original Alien Front (Campaign) default + restored bugfixes */
         s->cut_models_fix = true;
@@ -233,6 +236,40 @@ void afo_settings_defaults(AfoSettings *s, bool deterministic) {
         s->audio_pack     = true; /* Auto-active & mutes Nokia BGM when packs/ Dreamcast WAVs are detected */
         s->fullscreen     = false;
         s->integer_scale  = false;
+        s->display_filter = AFO_FILTER_NONE;
+        s->lcd_grid       = 60;
+        s->lcd_tone       = 40;
+    }
+}
+
+int afo_display_filter_from_str(const char *str) {
+    if (!str || !str[0]) return -1;
+    if (stricmp_ascii(str, "off") == 0 || stricmp_ascii(str, "none") == 0 || strcmp(str, "0") == 0) {
+        return AFO_FILTER_NONE;
+    }
+    if (stricmp_ascii(str, "nearest") == 0 || strcmp(str, "1") == 0) {
+        return AFO_FILTER_NEAREST;
+    }
+    if (stricmp_ascii(str, "smooth") == 0 || strcmp(str, "2") == 0) {
+        return AFO_FILTER_SMOOTH;
+    }
+    if (stricmp_ascii(str, "lcd") == 0 || stricmp_ascii(str, "n-gage-lcd") == 0 || strcmp(str, "3") == 0) {
+        return AFO_FILTER_LCD;
+    }
+    if (stricmp_ascii(str, "smooth-lcd") == 0 || stricmp_ascii(str, "smooth+lcd") == 0 || strcmp(str, "4") == 0) {
+        return AFO_FILTER_SMOOTH_LCD;
+    }
+    return -1;
+}
+
+const char *afo_display_filter_label(AfoDisplayFilter f) {
+    switch (f) {
+        case AFO_FILTER_NEAREST:    return "NEAREST";
+        case AFO_FILTER_SMOOTH:     return "SMOOTH";
+        case AFO_FILTER_LCD:        return "N-GAGE LCD";
+        case AFO_FILTER_SMOOTH_LCD: return "SMOOTH+LCD";
+        case AFO_FILTER_NONE:
+        default:                    return "OFF";
     }
 }
 
@@ -297,6 +334,10 @@ bool afo_settings_load(AfoSettings *s, const char *path, bool deterministic) {
             }
         } else if (stricmp_ascii(k, "render_mode") == 0) {
             if (iv >= 0 && iv <= 2) s->render_mode = (AfoRenderMode)iv;
+        } else if (stricmp_ascii(k, "hangars_3d") == 0) {
+            s->hangars_3d = (iv != 0);
+        } else if (stricmp_ascii(k, "enemies_3d") == 0) {
+            s->enemies_3d = (iv != 0);
         } else if (stricmp_ascii(k, "fps_60") == 0) {
             s->fps_60 = (iv != 0);
         } else if (stricmp_ascii(k, "audio_pack") == 0) {
@@ -305,6 +346,13 @@ bool afo_settings_load(AfoSettings *s, const char *path, bool deterministic) {
             s->fullscreen = (iv != 0);
         } else if (stricmp_ascii(k, "integer_scale") == 0) {
             s->integer_scale = (iv != 0);
+        } else if (stricmp_ascii(k, "display_filter") == 0) {
+            int f = afo_display_filter_from_str(v);
+            if (f >= 0 && f < AFO_FILTER_COUNT) s->display_filter = (AfoDisplayFilter)f;
+        } else if (stricmp_ascii(k, "lcd_grid") == 0) {
+            s->lcd_grid = (iv < 0) ? 0 : (iv > 100 ? 100 : iv);
+        } else if (stricmp_ascii(k, "lcd_tone") == 0) {
+            s->lcd_tone = (iv < 0) ? 0 : (iv > 100 ? 100 : iv);
         } else if (strncmp(k, "key_", 4) == 0) {
             parse_key_entry(s, k, v);
         }
@@ -322,10 +370,16 @@ bool afo_settings_save(const AfoSettings *s, bool deterministic) {
     fprintf(f, "# arcade_mode: 0=Campaign (Original), 1=Arcade\n");
     fprintf(f, "arcade_mode=%d\n",    (int)(s->arcade_mode != AFO_ARCADE_OFF ? 1 : 0));
     fprintf(f, "render_mode=%d\n",    (int)s->render_mode);
+    fprintf(f, "hangars_3d=%d\n",     s->hangars_3d ? 1 : 0);
+    fprintf(f, "enemies_3d=%d\n",     s->enemies_3d ? 1 : 0);
     fprintf(f, "fps_60=%d\n",         s->fps_60 ? 1 : 0);
     fprintf(f, "audio_pack=%d\n",     s->audio_pack ? 1 : 0);
     fprintf(f, "fullscreen=%d\n",     s->fullscreen ? 1 : 0);
     fprintf(f, "integer_scale=%d\n",  s->integer_scale ? 1 : 0);
+    fprintf(f, "# display_filter: 0=Off, 1=Nearest, 2=Smooth, 3=N-Gage LCD, 4=Smooth+LCD (by RazvanG)\n");
+    fprintf(f, "display_filter=%d\n", (int)s->display_filter);
+    fprintf(f, "lcd_grid=%d\n",       s->lcd_grid);
+    fprintf(f, "lcd_tone=%d\n",       s->lcd_tone);
 
     char kname[32];
     fprintf(f, "\n[Controls]\n");

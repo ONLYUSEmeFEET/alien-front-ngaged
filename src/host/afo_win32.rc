@@ -3,8 +3,8 @@
 1 24 "afo_win32.manifest"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -17,12 +17,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Alien Front N-Gaged Restoration Project"
             VALUE "FileDescription",  "Alien Front (N-Gage) Native x64 Recompilation"
-            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "FileVersion",      "1.1.0.0"
             VALUE "InternalName",     "AlienFront_x64"
             VALUE "LegalCopyright",   "Open-source restoration host; requires user-supplied canonical AF.APP and AFO.cfl"
             VALUE "OriginalFilename", "AlienFront_x64.exe"
             VALUE "ProductName",      "Alien Front (N-Gage) Restoration"
-            VALUE "ProductVersion",   "1.0.0.0"
+            VALUE "ProductVersion",   "1.1.0.0"
         END
     END
     BLOCK "VarFileInfo"

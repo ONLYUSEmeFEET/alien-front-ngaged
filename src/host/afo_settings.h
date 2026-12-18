@@ -18,6 +18,15 @@ typedef enum {
 } AfoArcadeMode;
 
 typedef enum {
+    AFO_FILTER_NONE       = 0, /* Off (Native RGB565) */
+    AFO_FILTER_NEAREST    = 1, /* Nearest Neighbor (RGB444) */
+    AFO_FILTER_SMOOTH     = 2, /* Smooth (Bilinear RGB444) */
+    AFO_FILTER_LCD        = 3, /* N-Gage LCD (Tone + Pixel Grid) */
+    AFO_FILTER_SMOOTH_LCD = 4, /* Smooth + N-Gage LCD */
+    AFO_FILTER_COUNT      = 5
+} AfoDisplayFilter;
+
+typedef enum {
     AFO_BIND_UP       = 0,
     AFO_BIND_DOWN     = 1,
     AFO_BIND_LEFT     = 2,
@@ -42,6 +51,9 @@ typedef struct {
     bool          audio_pack;     /* Opt-in external packs/ audio replacements */
     bool          fullscreen;     /* Fullscreen toggle (Alt+Enter) */
     bool          integer_scale;  /* Integer pixel scaling */
+    AfoDisplayFilter display_filter; /* N-Gage LCD display filter (RazvanG) */
+    int           lcd_grid;       /* N-Gage LCD grid strength (0..100) */
+    int           lcd_tone;       /* N-Gage LCD tone strength (0..100) */
 
     /* Customizable SDL_Scancode keybindings (0 = unbound) */
     int           p1_keys[AFO_BIND_COUNT];
@@ -69,5 +81,7 @@ const char *afo_bind_action_ini_suffix(AfoBindAction act);
 int         afo_scancode_from_str(const char *str);
 void        afo_scancode_to_ini_name(int scancode, char *buf, size_t cap);
 void        afo_scancode_to_short_name(int scancode, char *buf, size_t cap);
+int         afo_display_filter_from_str(const char *str);
+const char *afo_display_filter_label(AfoDisplayFilter f);
 
 #endif /* AFO_SETTINGS_H */

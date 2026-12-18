@@ -14,6 +14,7 @@ set(SDL2_DIR_LOCAL "${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/x86_64-w64-ming
 
 set(AFO_HOST_SRCS
     third_party/miniz_tinfl.c
+    third_party/ngage-lcd-filters/DisplayFilters.c
     src/host/arm_cpu.c
     src/host/e32_loader.c
     src/host/symbian_shims.c
@@ -48,6 +49,7 @@ target_include_directories(afohost PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/src/host"
     "${CMAKE_SOURCE_DIR}/third_party"
+    "${CMAKE_SOURCE_DIR}/third_party/ngage-lcd-filters"
     "${SDL2_DIR_LOCAL}/include"
     "${SDL2_DIR_LOCAL}/include/SDL2"
 )
@@ -96,6 +98,7 @@ target_include_directories(AlienFront_x64 PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/src/host"
     "${CMAKE_SOURCE_DIR}/third_party"
+    "${CMAKE_SOURCE_DIR}/third_party/ngage-lcd-filters"
     "${SDL2_DIR_LOCAL}/include"
     "${SDL2_DIR_LOCAL}/include/SDL2"
 )

@@ -109,7 +109,7 @@ void afo_fb_draw_text(uint16_t *fb, int w, int h, int x, int y, const char *text
     }
 }
 
-#define OVERLAY_MAIN_ITEMS  7
+#define OVERLAY_MAIN_ITEMS  11
 #define OVERLAY_REMAP_ITEMS (AFO_BIND_COUNT + 3) /* 0=Profile, 1..10=Actions, 11=Reset, 12=Back */
 
 static int *active_bind_table(AfoSettings *cfg, int profile) {
@@ -135,14 +135,15 @@ static void adjust_main_item(AfoOverlayUI *ui, AfoSettings *cfg, int idx, int di
             snprintf(ui->status_msg, sizeof(ui->status_msg),
                      cfg->arcade_mode == AFO_ARCADE_ON ? "MODE: ARCADE (NEW GAME)" : "MODE: CAMPAIGN (ORIGINAL)");
             break;
-        case 1: /* Remap Keys sub-page */
-            ui->page = 1;
-            ui->remap_cursor = 0;
-            ui->waiting_for_key = false;
-            return;
-        case 2: /* 2P Split-Screen */
-            ui->splitscreen_req = true;
-            snprintf(ui->status_msg, sizeof(ui->status_msg), "TOGGLED 2P SPLIT-SCREEN");
+        case 1: /* 3D Hangars */
+            cfg->hangars_3d = !cfg->hangars_3d;
+            snprintf(ui->status_msg, sizeof(ui->status_msg),
+                     cfg->hangars_3d ? "3D HANGARS: ON" : "3D HANGARS: OFF");
+            break;
+        case 2: /* 3D Campaign Enemies */
+            cfg->enemies_3d = !cfg->enemies_3d;
+            snprintf(ui->status_msg, sizeof(ui->status_msg),
+                     cfg->enemies_3d ? "3D ENEMIES ON (NEXT STAGE)" : "3D ENEMIES OFF (NEXT STAGE)");
             break;
         case 3: /* Internal Resolution / Aspect */
             cfg->render_mode = (AfoRenderMode)(((int)cfg->render_mode + dir + 3) % 3);
@@ -153,14 +154,36 @@ static void adjust_main_item(AfoOverlayUI *ui, AfoSettings *cfg, int idx, int di
             cfg->fps_60 = !cfg->fps_60;
             snprintf(ui->status_msg, sizeof(ui->status_msg), cfg->fps_60 ? "60 FPS ENABLED" : "30 FPS AUTHENTIC");
             break;
-        case 5: /* External packs/ Audio */
-            cfg->audio_pack = !cfg->audio_pack;
-            snprintf(ui->status_msg, sizeof(ui->status_msg), "AUDIO PACK TOGGLED");
-            break;
-        case 6: /* Fullscreen */
+        case 5: /* Fullscreen */
             cfg->fullscreen = !cfg->fullscreen;
             snprintf(ui->status_msg, sizeof(ui->status_msg), "FULLSCREEN TOGGLED");
             break;
+        case 6: /* Display Filter (RazvanG) */
+            cfg->display_filter = (AfoDisplayFilter)(((int)cfg->display_filter + dir + AFO_FILTER_COUNT) % AFO_FILTER_COUNT);
+            snprintf(ui->status_msg, sizeof(ui->status_msg), "FILTER: %s",
+                     afo_display_filter_label(cfg->display_filter));
+            break;
+        case 7: /* LCD Grid Strength (0..100) */
+            cfg->lcd_grid += dir * 10;
+            if (cfg->lcd_grid < 0) cfg->lcd_grid = 100;
+            if (cfg->lcd_grid > 100) cfg->lcd_grid = 0;
+            snprintf(ui->status_msg, sizeof(ui->status_msg), "LCD GRID: %d", cfg->lcd_grid);
+            break;
+        case 8: /* LCD Tone Strength (0..100) */
+            cfg->lcd_tone += dir * 10;
+            if (cfg->lcd_tone < 0) cfg->lcd_tone = 100;
+            if (cfg->lcd_tone > 100) cfg->lcd_tone = 0;
+            snprintf(ui->status_msg, sizeof(ui->status_msg), "LCD TONE: %d", cfg->lcd_tone);
+            break;
+        case 9: /* External packs/ Audio */
+            cfg->audio_pack = !cfg->audio_pack;
+            snprintf(ui->status_msg, sizeof(ui->status_msg), "AUDIO PACK TOGGLED");
+            break;
+        case 10: /* Remap Keys sub-page */
+            ui->page = 1;
+            ui->remap_cursor = 0;
+            ui->waiting_for_key = false;
+            return;
         default:
             break;
     }
@@ -235,7 +258,7 @@ bool afo_overlay_handle_key(AfoOverlayUI *ui, AfoSettings *cfg, int sdl_scancode
             return true;
         }
         if (sdl_scancode == SDL_SCANCODE_LEFT || sdl_scancode == SDL_SCANCODE_A) {
-            if (ui->cursor != 1) adjust_main_item(ui, cfg, ui->cursor, -1, deterministic);
+            if (ui->cursor != 10) adjust_main_item(ui, cfg, ui->cursor, -1, deterministic);
             return true;
         }
         if (sdl_scancode == SDL_SCANCODE_RIGHT || sdl_scancode == SDL_SCANCODE_D ||
@@ -328,7 +351,7 @@ static void render_main_page(const AfoOverlayUI *ui, const AfoSettings *cfg,
                              uint16_t *fb, int w, int h, int scale) {
     const AfoArcadeGfx *gfx = afo_arcade_gfx_global();
     int bw = 166 * scale;
-    int bh = 148 * scale;
+    int bh = 192 * scale;
     int bx = (w - bw) / 2;
     int by = (h - bh) / 2;
 
@@ -336,33 +359,44 @@ static void render_main_page(const AfoOverlayUI *ui, const AfoSettings *cfg,
 
     const char *res_str = (cfg->render_mode == AFO_RENDER_HIRES_2X) ? "2X 352X416"
                         : (cfg->render_mode == AFO_RENDER_WIDESCREEN) ? "16:9 WIDE" : "176X208";
+    char grid_str[16], tone_str[16];
+    snprintf(grid_str, sizeof(grid_str), "%d", cfg->lcd_grid);
+    snprintf(tone_str, sizeof(tone_str), "%d", cfg->lcd_tone);
 
     const char *labels[OVERLAY_MAIN_ITEMS] = {
         "GAME MODE",
-        "REMAP KEYS",
-        "2P SPLIT-SCREEN",
+        "3D HANGARS",
+        "3D ENEMIES",
         "RESOLUTION",
         "FRAMERATE",
+        "FULLSCREEN",
+        "LCD FILTER",
+        "LCD GRID",
+        "LCD TONE",
         "PACKS/ AUDIO",
-        "FULLSCREEN"
+        "REMAP KEYS"
     };
     const char *vals[OVERLAY_MAIN_ITEMS] = {
         (cfg->arcade_mode != AFO_ARCADE_OFF) ? "ARCADE" : "CAMPAIGN",
-        "EDIT >",
-        ui->splitscreen_active ? "ON" : "OFF",
+        cfg->hangars_3d ? "ON" : "OFF",
+        cfg->enemies_3d ? "ON" : "OFF",
         res_str,
         cfg->fps_60 ? "60FPS" : "30FPS",
+        cfg->fullscreen ? "ON" : "OFF",
+        afo_display_filter_label(cfg->display_filter),
+        grid_str,
+        tone_str,
         cfg->audio_pack ? "ON" : "OFF",
-        cfg->fullscreen ? "ON" : "OFF"
+        "EDIT >"
     };
 
-    int y0 = by + 23 * scale;
+    int y0 = by + 22 * scale;
     for (int i = 0; i < OVERLAY_MAIN_ITEMS; ++i) {
-        int ry = y0 + i * 14 * scale;
+        int ry = y0 + i * 13 * scale;
         bool sel = (i == ui->cursor);
         if (sel) {
-            afo_fb_fill_rect(fb, w, h, bx + 4 * scale, ry - 2 * scale, bw - 8 * scale, 12 * scale, 0x1B08u, false);
-            afo_fb_fill_rect(fb, w, h, bx + 4 * scale, ry - 2 * scale, 2 * scale, 12 * scale, 0x3FE0u, false);
+            afo_fb_fill_rect(fb, w, h, bx + 4 * scale, ry - 2 * scale, bw - 8 * scale, 11 * scale, 0x1B08u, false);
+            afo_fb_fill_rect(fb, w, h, bx + 4 * scale, ry - 2 * scale, 2 * scale, 11 * scale, 0x3FE0u, false);
         }
         char line[48];
         snprintf(line, sizeof(line), "%c%s", sel ? '>' : ' ', labels[i]);
@@ -375,7 +409,7 @@ static void render_main_page(const AfoOverlayUI *ui, const AfoSettings *cfg,
     if (ui->status_timer > 0 && ui->status_msg[0]) {
         afo_gfx_draw_text_centered(gfx, false, fb, w, h, bx + bw / 2, fy, ui->status_msg, 0x07FFu, scale);
     } else if (ui->needs_reboot_hint) {
-        afo_gfx_draw_text_centered(gfx, false, fb, w, h, bx + bw / 2, fy, "RESOLUTION APPLIES ON RESTART", 0xFD20u, scale);
+        afo_gfx_draw_text_centered(gfx, false, fb, w, h, bx + bw / 2, fy, "RESTART FOR NEW RESOLUTION", 0xFD20u, scale);
     }
     afo_gfx_draw_text_centered(gfx, false, fb, w, h, bx + bw / 2, by + bh - 11 * scale, "ARROWS:SET  F10/ESC:CLOSE", 0x9CF3u, scale);
 }

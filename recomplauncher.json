@@ -39,10 +39,14 @@
       "new": {
         "Settings/arcade_mode": "0",
         "Settings/render_mode": "0",
+        "Settings/enemies_3d": "0",
         "Settings/fps_60": "0",
         "Settings/audio_pack": "1",
         "Settings/fullscreen": "0",
         "Settings/integer_scale": "0",
+        "Settings/display_filter": "0",
+        "Settings/lcd_grid": "60",
+        "Settings/lcd_tone": "40",
         "Controls/key_p1_up": "W",
         "Controls/key_p1_down": "S",
         "Controls/key_p1_left": "A",
@@ -147,6 +151,31 @@
         { "label": "Borderless Fullscreen", "set": { "Settings/fullscreen": "1" } }
       ],
       "defaults": { "Settings/fullscreen": "0" }
+    },
+    {
+      "id": "display_filter",
+      "label": "N-Gage LCD Filter (by RazvanG)",
+      "help": "Optional Nokia N-Gage LCD presentation filters by RazvanG (ngage-lcd-filters). Adjust live in F10 along with LCD Grid and LCD Tone.",
+      "group": "Display",
+      "choices": [
+        { "label": "Off (Native RGB565)", "set": { "Settings/display_filter": "0" } },
+        { "label": "Nearest Neighbor (RGB444)", "set": { "Settings/display_filter": "1" } },
+        { "label": "Smooth (Bilinear)", "set": { "Settings/display_filter": "2" } },
+        { "label": "N-Gage LCD", "set": { "Settings/display_filter": "3" } },
+        { "label": "Smooth + N-Gage LCD", "set": { "Settings/display_filter": "4" } }
+      ],
+      "defaults": { "Settings/display_filter": "0" }
+    },
+    {
+      "id": "enemies_3d",
+      "label": "3D Campaign Enemies",
+      "help": "Replaces 2D campaign enemy billboards with their real 3D vehicle models on PC. Toggle live in F10 (applies on next stage).",
+      "group": "Display",
+      "choices": [
+        { "label": "Off (Original 2D Billboards)", "set": { "Settings/enemies_3d": "0" } },
+        { "label": "On (3D Vehicle Models)", "set": { "Settings/enemies_3d": "1" } }
+      ],
+      "defaults": { "Settings/enemies_3d": "0" }
     },
     {
       "id": "audio_pack",

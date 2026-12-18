@@ -9,6 +9,7 @@
 #include "audio_pack.h"
 #include "input_map.h"
 #include "net_transport.h"
+#include "DisplayFilters.h"
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -256,6 +257,88 @@ static inline int16_t clamp_s16(int32_t v) {
     return (int16_t)v;
 }
 
+typedef struct {
+    SDL_Texture *tex;
+    int          tex_w;
+    int          tex_h;
+    uint16_t    *rgb444;
+    int          rgb444_cap;
+    uint32_t    *argb;
+    size_t       argb_cap;
+} AfoFilterSurface;
+
+static void afo_filter_surface_destroy(AfoFilterSurface *fs) {
+    if (!fs) return;
+    if (fs->tex) SDL_DestroyTexture(fs->tex);
+    free(fs->rgb444);
+    free(fs->argb);
+    memset(fs, 0, sizeof(*fs));
+}
+
+static DisplayFilterMode afo_to_display_filter_mode(AfoDisplayFilter f) {
+    switch (f) {
+        case AFO_FILTER_SMOOTH:     return DISPLAY_FILTER_SMOOTH;
+        case AFO_FILTER_LCD:        return DISPLAY_FILTER_LCD;
+        case AFO_FILTER_SMOOTH_LCD: return DISPLAY_FILTER_SMOOTH_LCD;
+        case AFO_FILTER_NEAREST:
+        default:                    return DISPLAY_FILTER_NEAREST;
+    }
+}
+
+static bool afo_filter_present(AfoFilterSurface *fs, SDL_Renderer *ren,
+                               const uint16_t *fb_rgb565, int fb_w, int fb_h,
+                               int zoom, AfoDisplayFilter filter, int grid, int tone,
+                               const SDL_Rect *dst_rect) {
+    if (!fs || !ren || !fb_rgb565 || fb_w <= 0 || fb_h <= 0) return false;
+    if (zoom < 1) zoom = 1;
+    if (zoom > 8) zoom = 8;
+    int out_w = fb_w * zoom;
+    int out_h = fb_h * zoom;
+
+    if (!fs->tex || fs->tex_w != out_w || fs->tex_h != out_h) {
+        if (fs->tex) {
+            SDL_DestroyTexture(fs->tex);
+            fs->tex = NULL;
+        }
+        fs->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888,
+                                    SDL_TEXTUREACCESS_STREAMING, out_w, out_h);
+        if (!fs->tex) return false;
+        fs->tex_w = out_w;
+        fs->tex_h = out_h;
+    }
+
+    int npix = fb_w * fb_h;
+    if (npix > fs->rgb444_cap) {
+        uint16_t *nb = (uint16_t *)realloc(fs->rgb444, (size_t)npix * sizeof(uint16_t));
+        if (!nb) return false;
+        fs->rgb444 = nb;
+        fs->rgb444_cap = npix;
+    }
+
+    size_t out_pix = (size_t)out_w * (size_t)out_h;
+    if (out_pix > fs->argb_cap) {
+        uint32_t *na = (uint32_t *)realloc(fs->argb, out_pix * sizeof(uint32_t));
+        if (!na) return false;
+        fs->argb = na;
+        fs->argb_cap = out_pix;
+    }
+
+    for (int i = 0; i < npix; ++i) {
+        uint16_t p = fb_rgb565[i];
+        fs->rgb444[i] = (uint16_t)(((p >> 4) & 0x0F00u) | ((p >> 3) & 0x00F0u) | ((p >> 1) & 0x000Fu));
+    }
+
+    DisplayFilterMode df_mode = afo_to_display_filter_mode(filter);
+    DisplayFilter_Expand(fs->rgb444, fs->argb, fb_w, fb_h, zoom, df_mode);
+    if (DisplayFilter_HasLCD(df_mode)) {
+        DisplayFilter_ApplyLCD(fs->argb, fb_w, fb_h, zoom, grid, tone);
+    }
+
+    SDL_UpdateTexture(fs->tex, NULL, fs->argb, out_w * (int)sizeof(uint32_t));
+    SDL_RenderCopy(ren, fs->tex, NULL, dst_rect);
+    return true;
+}
+
 static void print_usage(void) {
     printf("AlienFront_x64 / afohost - Alien Front (Nokia N-Gage Beta v0.5)\n"
            "Usage: AlienFront_x64 [options]\n"
@@ -283,6 +366,7 @@ static void print_usage(void) {
            "  --ab-verify          Run per-call A/B verification (orig ARMv4 vs C11 reimpl)\n"
            "  --no-reimpl          Disable C11 reimpl detours (pure unmodified ARMv4 oracle)\n"
            "  --profile-core       Dump call counts for Lavastorm game-core VAs\n"
+           "  --filter <mode>      Display filter: off, nearest, smooth, lcd, smooth-lcd (RazvanG)\n"
            "  --trace-traps        Log every Symbian DLL trap call\n"
            "  --continue-on-trap   Continue returning 0 on unhandled Symbian traps\n");
 }
@@ -332,6 +416,7 @@ int main(int argc, char **argv) {
     int         cli_voices    = -1;
     int         cli_fps60     = -1;
     int         cli_audiopack = -1;
+    int         cli_filter    = -1;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -388,6 +473,12 @@ int main(int argc, char **argv) {
             cli_fps60 = 1;
         } else if (strcmp(argv[i], "--audio-pack") == 0) {
             cli_audiopack = 1;
+        } else if (strcmp(argv[i], "--filter") == 0 && i + 1 < argc) {
+            cli_filter = afo_display_filter_from_str(argv[++i]);
+            if (cli_filter < 0) {
+                fprintf(stderr, "Unknown --filter mode (expected: off, nearest, smooth, lcd, smooth-lcd)\n");
+                return 2;
+            }
         } else if (strcmp(argv[i], "--overlay-open") == 0) {
             overlay_start_open = true;
         } else if (strcmp(argv[i], "--overlay-remap") == 0) {
@@ -554,6 +645,7 @@ int main(int argc, char **argv) {
         if (cli_voices    >= 0) cfg.unused_voices = (cli_voices != 0);
         if (cli_fps60     >= 0) cfg.fps_60        = (cli_fps60 != 0);
         if (cli_audiopack >= 0) cfg.audio_pack    = (cli_audiopack != 0);
+        if (cli_filter    >= 0) cfg.display_filter = (AfoDisplayFilter)cli_filter;
     }
 
     if (!deterministic) {
@@ -600,6 +692,8 @@ int main(int argc, char **argv) {
     SDL_Renderer     *ren = NULL;
     SDL_Texture      *tex1 = NULL;
     SDL_Texture      *tex2 = NULL;
+    AfoFilterSurface  fsurf1 = {0};
+    AfoFilterSurface  fsurf2 = {0};
     SDL_AudioDeviceID audio_dev = 0;
     AfoInput input_state;
     memset(&input_state, 0, sizeof(input_state));
@@ -919,19 +1013,46 @@ int main(int argc, char **argv) {
         }
 
         if (tex1 && ren) {
-            SDL_UpdateTexture(tex1, NULL, sh->fb_rgb565, sh->fb_w * 2);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
-            if (splitscreen && p2.active && tex2) {
-                SDL_UpdateTexture(tex2, NULL, p2.sh->fb_rgb565, p2.sh->fb_w * 2);
-                int rw = 0, rh = 0;
+            bool use_filter = (!deterministic && cfg.display_filter != AFO_FILTER_NONE);
+            int rw = 0, rh = 0;
+            if (use_filter || (splitscreen && p2.active && tex2)) {
                 SDL_GetRendererOutputSize(ren, &rw, &rh);
+            }
+            int zoom = 1;
+            if (use_filter) {
+                int pane_w = (splitscreen && p2.active) ? (rw / 2) : rw;
+                int zx = (sh->fb_w > 0) ? (pane_w / sh->fb_w) : 1;
+                int zy = (sh->fb_h > 0) ? (rh / sh->fb_h) : 1;
+                zoom = (zx < zy) ? zx : zy;
+                if (zoom < 1) zoom = 1;
+                if (zoom > 8) zoom = 8;
+            }
+            if (splitscreen && p2.active && tex2) {
                 SDL_Rect dst1 = { 0, 0, rw / 2 - 1, rh };
                 SDL_Rect dst2 = { rw / 2 + 1, 0, rw / 2 - 1, rh };
-                SDL_RenderCopy(ren, tex1, NULL, &dst1);
-                SDL_RenderCopy(ren, tex2, NULL, &dst2);
+                if (use_filter &&
+                    afo_filter_present(&fsurf1, ren, sh->fb_rgb565, sh->fb_w, sh->fb_h,
+                                       zoom, cfg.display_filter, cfg.lcd_grid, cfg.lcd_tone, &dst1) &&
+                    afo_filter_present(&fsurf2, ren, p2.sh->fb_rgb565, p2.sh->fb_w, p2.sh->fb_h,
+                                       zoom, cfg.display_filter, cfg.lcd_grid, cfg.lcd_tone, &dst2)) {
+                    /* Presented via ngage-lcd-filters */
+                } else {
+                    SDL_UpdateTexture(tex1, NULL, sh->fb_rgb565, sh->fb_w * 2);
+                    SDL_UpdateTexture(tex2, NULL, p2.sh->fb_rgb565, p2.sh->fb_w * 2);
+                    SDL_RenderCopy(ren, tex1, NULL, &dst1);
+                    SDL_RenderCopy(ren, tex2, NULL, &dst2);
+                }
             } else {
-                SDL_RenderCopy(ren, tex1, NULL, NULL);
+                if (use_filter &&
+                    afo_filter_present(&fsurf1, ren, sh->fb_rgb565, sh->fb_w, sh->fb_h,
+                                       zoom, cfg.display_filter, cfg.lcd_grid, cfg.lcd_tone, NULL)) {
+                    /* Presented via ngage-lcd-filters */
+                } else {
+                    SDL_UpdateTexture(tex1, NULL, sh->fb_rgb565, sh->fb_w * 2);
+                    SDL_RenderCopy(ren, tex1, NULL, NULL);
+                }
             }
             SDL_RenderPresent(ren);
             if (!deterministic) {
@@ -1038,6 +1159,8 @@ int main(int argc, char **argv) {
 
     afo_peer_destroy(&p2);
     if (audio_dev != 0) SDL_CloseAudioDevice(audio_dev);
+    afo_filter_surface_destroy(&fsurf2);
+    afo_filter_surface_destroy(&fsurf1);
     if (tex2) SDL_DestroyTexture(tex2);
     if (tex1) SDL_DestroyTexture(tex1);
     if (ren) SDL_DestroyRenderer(ren);

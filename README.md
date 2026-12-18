@@ -37,7 +37,7 @@ Native Windows x64 static recompilation and Nokia N-Gage restoration for the can
 - **Cut Content Restoration:** Fixes the missing 3D Alien Hovercraft player model, restores the unused destroyed M109A2 and Merkava tank wrecks, enables the unused 3D Army and Alien hangar selection scenes, and wires all 8 unused voice clips back into combat.
 - **3D Campaign Enemies & Arena Fixes:** Replaces campaign enemy billboards with their real 3D vehicle models on PC, patches the Army Base ground holes, and welds collision seams across all four multiplayer arenas so enemies cannot clip behind walls.
 - **Alien Front Arcade Mode:** Switch `GAME MODE` to `ARCADE` in `F10`, `afo_settings.ini`, or RecompLauncher. Play an endless 4-stage countdown loop (180-second start, +30 seconds per stage clear, 15 kills per stage, continues that divide your final score) with baked pixel fonts, custom splash and results screens, and a separate Arcade Top 10 table.
-- **PC Display, Audio & Key Remapping:** Switch between Authentic `176x208`, 2x Hi-Res `352x416`, and 16:9 Widescreen `368x208` in `F10`, toggle `60 FPS`, toggle fullscreen with `Alt+Enter`, remap all P1, P1 Alt, and P2 Split-Screen keys in `F10 -> REMAP KEYS` or `afo_settings.ini`, and auto-load optional Dreamcast WAV packs from `packs/`.
+- **PC Display, Audio & Key Remapping:** Switch between Authentic `176x208`, 2x Hi-Res `352x416`, and 16:9 Widescreen `368x208` in `F10`, enable optional Nokia N-Gage LCD display filters (`Nearest Neighbor`, `Smooth`, `N-Gage LCD`, `Smooth + N-Gage LCD` with adjustable grid and tone, by RazvanG), toggle `60 FPS`, toggle fullscreen with `Alt+Enter`, remap all P1, P1 Alt, and P2 Split-Screen keys in `F10 -> REMAP KEYS` or `afo_settings.ini`, and auto-load optional Dreamcast WAV packs from `packs/`.
 - **Standalone N-Gage `.bps` Patcher:** Patch your own canonical `AF.APP` and `AFO.cfl` into a playable Nokia N-Gage *Alien Front Arcade* MMC folder with baked Arcade assets, 3D enemies, and watertight arenas.
 
 ## How to Play
@@ -100,6 +100,7 @@ If only one gamepad is connected in split-screen mode, it controls Player 2 so P
 | `--hires` | Launch in 2x Hi-Res internal rendering (`352x416`) |
 | `--widescreen` | Launch in 16:9 Widescreen internal rendering (`368x208`) |
 | `--60fps` | Enable smooth 60 FPS pacing |
+| `--filter <mode>` | Enable N-Gage LCD display filter (`off`, `nearest`, `smooth`, `lcd`, `smooth-lcd`) |
 | `--audio-pack` | Enable optional user WAV pack mixing from `packs/` |
 
 ## Optional `packs/` Audio Folder & Dreamcast Audio Importer
@@ -138,4 +139,4 @@ cmake --build build -j 8
 
 For the full binary lifting architecture, memory maps, E32/XForge hooks, N-Gage ARMv4 patch tables, and automated A/B verification commands, see [docs/internals.md](docs/internals.md).
 
-Created by [ONLYUSEmeFEET](https://github.com/ONLYUSEmeFEET) with AI assistance from Gemini 4 (Gemini 4 Neon) in Google Antigravity. Released under the [MIT License](LICENSE).
+Created by [ONLYUSEmeFEET](https://github.com/ONLYUSEmeFEET) with AI assistance from Gemini 4 (Gemini 4 Neon) in Google Antigravity. Nokia N-Gage LCD display filters (`ngage-lcd-filters`) by **RazvanG** ([razvang-dev/ngage-lcd-filters](https://github.com/razvang-dev/ngage-lcd-filters)). Released under the [MIT License](LICENSE).
