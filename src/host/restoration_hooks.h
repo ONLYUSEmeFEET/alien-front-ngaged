@@ -200,4 +200,7 @@ bool afo_restoration_tick_modal(AfoRestoration *r, uint32_t key_mask, uint32_t d
 void afo_restoration_post_frame(AfoRestoration *r, uint32_t frame_num, uint32_t dt_ms,
                                 uint16_t *fb, int w, int h);
 
+/* Seed a preview Arcade modal ("continue", "results", "initials", "top10") for visual testing. */
+void afo_restoration_preview_arcade(AfoRestoration *r, const char *mode);
+
 #endif /* AFO_RESTORATION_HOOKS_H */

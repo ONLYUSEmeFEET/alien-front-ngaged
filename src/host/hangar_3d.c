@@ -1,4 +1,5 @@
 #include "hangar_3d.h"
+#include "arcade_gfx.h"
 #include "overlay_ui.h"
 #include "miniz_tinfl.h"
 
@@ -840,36 +841,34 @@ void afo_hangar3d_render(AfoHangar3D *h, bool is_alien, int vehicle_idx,
         render_scene(&h->spawn_scene, fb, h->zbuf, w, h_px, max_y, eye, look, 0.85f, &sp_m);
     }
 
-    /* Crisp vehicle HUD overlay (Name, Armor, Weapon, Speed, 3D Hangar badge) */
+    /* Outlined vehicle HUD overlay floating directly over the live 3D scene */
+    const AfoArcadeGfx *gfx = afo_arcade_gfx_global();
     int sc_ui = (w >= 340 && h_px >= 360) ? 2 : 1;
-    afo_fb_fill_rect(fb, w, h_px, 0, 0, w, 13 * sc_ui, is_alien ? 0x3010u : 0x0924u, true);
-    afo_fb_draw_text(fb, w, h_px, 5 * sc_ui, 4 * sc_ui,
-                     is_alien ? "ALIEN 3D HANGAR [F10:2D]" : "ARMY 3D HANGAR [F10:2D]",
-                     is_alien ? 0xF81Fu : 0x07E0u, sc_ui);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h_px, w / 2, 6 * sc_ui,
+                               is_alien ? "ALIEN HANGAR" : "ARMY HANGAR",
+                               is_alien ? 0x07FFu : 0x3FE0u, sc_ui);
 
     static const char *k_tank_names[3] = { "M1A2 ABRAMS", "M109A2 HOWITZER", "MERKAVA MK.III" };
-    static const char *k_tank_stats[3] = { "ARM:MED  WPN:CANNON  25MPH", "ARM:HVY  WPN:SHELL   20MPH", "ARM:LGT  WPN:LASER   30MPH" };
+    static const char *k_tank_stats[3] = { "ARM:MED WPN:CANNON 25MPH", "ARM:HVY WPN:SHELL 20MPH", "ARM:LGT WPN:LASER 30MPH" };
     static const char *k_alien_names[3] = { "SPIDER WALKER", "HEAVY WALKER", "HOVERCRAFT" };
-    static const char *k_alien_stats[3] = { "ARM:MED  WPN:PLASMA  25MPH", "ARM:HVY  WPN:BEAM    20MPH", "ARM:LGT  WPN:TAZER   30MPH" };
+    static const char *k_alien_stats[3] = { "ARM:MED WPN:PLASMA 25MPH", "ARM:HVY WPN:BEAM 20MPH", "ARM:LGT WPN:TAZER 30MPH" };
 
     /* Note: Tank menu index mapping in fn_10025E24: 0=M109A2, 1=Merkava, 2=Abrams */
     int info_idx = is_alien ? vehicle_idx : ((vehicle_idx == 2) ? 0 : (vehicle_idx == 0 ? 1 : 2));
     const char *vname = is_alien ? k_alien_names[info_idx] : k_tank_names[info_idx];
     const char *vstat = is_alien ? k_alien_stats[info_idx] : k_tank_stats[info_idx];
 
-    int box_h = 22 * sc_ui;
-    int box_y = max_y - box_h - 2 * sc_ui;
-    afo_fb_fill_rect(fb, w, h_px, 4 * sc_ui, box_y, w - 8 * sc_ui, box_h, 0x0021u, true);
-    int nw = (int)strlen(vname) * 5 * sc_ui;
-    afo_fb_draw_text(fb, w, h_px, (w - nw) / 2, box_y + 3 * sc_ui, vname, is_alien ? 0xF81Fu : 0xFFE0u, sc_ui);
-    int sw = (int)strlen(vstat) * 5 * sc_ui;
-    afo_fb_draw_text(fb, w, h_px, (w - sw) / 2, box_y + 12 * sc_ui, vstat, 0xFFFFu, sc_ui);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h_px, w / 2, max_y - 24 * sc_ui, vname,
+                               is_alien ? 0xF81Fu : 0xFFE0u, sc_ui);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h_px, w / 2, max_y - 12 * sc_ui, vstat, 0xFFFFu, sc_ui);
 
     /* Left/Right selection arrows */
+    uint16_t arrow_col = is_alien ? 0x07FFu : 0xFFE0u;
     if (vehicle_idx > 0) {
-        afo_fb_draw_text(fb, w, h_px, 6 * sc_ui, max_y / 2, "<", 0x07E0u, sc_ui * 2);
+        afo_gfx_draw_text(gfx, true, fb, w, h_px, 4 * sc_ui, max_y / 2 - 8 * sc_ui, "<", arrow_col, sc_ui);
     }
     if (vehicle_idx < 2) {
-        afo_fb_draw_text(fb, w, h_px, w - 14 * sc_ui, max_y / 2, ">", 0x07E0u, sc_ui * 2);
+        int aw = afo_gfx_text_width(gfx, true, ">", sc_ui);
+        afo_gfx_draw_text(gfx, true, fb, w, h_px, w - aw - 4 * sc_ui, max_y / 2 - 8 * sc_ui, ">", arrow_col, sc_ui);
     }
 }

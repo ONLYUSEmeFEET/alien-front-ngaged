@@ -34,6 +34,7 @@ typedef struct {
     AfoRgb565Img  enterscore_bg;      /* enterscore_background.pcx (176x208) */
     AfoRgb565Img  highscore_bg;       /* highscore_background.pcx (176x208) */
     AfoRgb565Img  rank_badges;        /* layout/arcade/rank_badges.pcx (128x32: S,A,B,C) */
+    AfoRgb565Img  earth_bg;           /* Clean box-free Earth globe from canonical AFO.cfl */
 } AfoArcadeGfx;
 
 /* Load all 15 Arcade PCX assets (checks patched AFO.cfl first, then assets/arcade_pack/). */

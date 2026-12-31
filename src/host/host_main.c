@@ -406,7 +406,8 @@ int main(int argc, char **argv) {
     bool        trace_traps = false;
     bool        cont_trap   = false;
     bool        overlay_start_open = false;
-    bool        overlay_start_remap = false;
+    int         overlay_start_page = AFO_OV_PAGE_HUB;
+    const char *preview_arcade = NULL;
     int         cli_arcade   = -1;
     int         cli_arcade_quota = 0;
     int         cli_render   = -1;
@@ -483,7 +484,23 @@ int main(int argc, char **argv) {
             overlay_start_open = true;
         } else if (strcmp(argv[i], "--overlay-remap") == 0) {
             overlay_start_open = true;
-            overlay_start_remap = true;
+            overlay_start_page = AFO_OV_PAGE_REMAP1;
+        } else if (strcmp(argv[i], "--preview-arcade") == 0 && i + 1 < argc) {
+            preview_arcade = argv[++i];
+        } else if (strcmp(argv[i], "--overlay-page") == 0 && i + 1 < argc) {
+            const char *pg = argv[++i];
+            overlay_start_open = true;
+            if (strcmp(pg, "hub") == 0)           overlay_start_page = AFO_OV_PAGE_HUB;
+            else if (strcmp(pg, "game") == 0)     overlay_start_page = AFO_OV_PAGE_GAME;
+            else if (strcmp(pg, "video") == 0)    overlay_start_page = AFO_OV_PAGE_VIDEO;
+            else if (strcmp(pg, "lcd") == 0)      overlay_start_page = AFO_OV_PAGE_LCD;
+            else if (strcmp(pg, "controls") == 0) overlay_start_page = AFO_OV_PAGE_CONTROLS;
+            else if (strcmp(pg, "remap1") == 0)   overlay_start_page = AFO_OV_PAGE_REMAP1;
+            else if (strcmp(pg, "remap2") == 0)   overlay_start_page = AFO_OV_PAGE_REMAP2;
+            else {
+                fprintf(stderr, "Unknown --overlay-page (expected: hub, game, video, lcd, controls, remap1, remap2)\n");
+                return 2;
+            }
         } else if (strcmp(argv[i], "--headless") == 0) {
             headless = true;
         } else if (strcmp(argv[i], "--deterministic") == 0) {
@@ -666,7 +683,7 @@ int main(int argc, char **argv) {
     AfoOverlayUI    overlay;
     afo_overlay_init(&overlay);
     overlay.open = overlay_start_open && !deterministic;
-    overlay.page = overlay_start_remap ? 1 : 0;
+    overlay.page = overlay_start_page;
     overlay.splitscreen_active = splitscreen;
     if (!deterministic) {
         char cfl_path[660];
@@ -676,6 +693,7 @@ int main(int argc, char **argv) {
         afo_audio_pack_init(apack, packs_dir, cfg.audio_pack);
         afo_restoration_init(restore, cpu, sh, &cfg, apack, cfl_path, save_dir, false);
         if (cli_arcade_quota > 0) restore->arcade.quota_override = cli_arcade_quota;
+        if (preview_arcade) afo_restoration_preview_arcade(restore, preview_arcade);
         afo_restoration_install_hooks(restore);
     }
 

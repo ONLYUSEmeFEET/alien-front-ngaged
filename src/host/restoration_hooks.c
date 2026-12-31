@@ -124,7 +124,7 @@ static AfoMissionCard arcade_mission_card(bool is_alien, int stage_idx) {
     int loop = (s / AFO_ARCADE_STAGES) + 1;
     AfoMissionCard mc;
     if (loop > 1) {
-        snprintf(mc.title, sizeof(mc.title), "STG %d (L%d): %s",
+        snprintf(mc.title, sizeof(mc.title), "STG %d L%d: %s",
                  s + 1, loop, is_alien ? k_alien_names[slot] : k_army_names[slot]);
     } else {
         snprintf(mc.title, sizeof(mc.title), "STAGE %d: %s",
@@ -2410,71 +2410,49 @@ static void present_2d_menu_scaled(uint16_t *fb, int w, int h) {
     }
 }
 
-static void draw_panel_frame(uint16_t *fb, int w, int h, int px, int py, int pw, int ph,
-                             uint16_t bg, uint16_t border, int sc, bool translucent) {
-    afo_fb_fill_rect(fb, w, h, px, py, pw, ph, bg, translucent);
-    afo_fb_fill_rect(fb, w, h, px, py, pw, sc, border, false);
-    afo_fb_fill_rect(fb, w, h, px, py + ph - sc, pw, sc, border, false);
-    afo_fb_fill_rect(fb, w, h, px, py, sc, ph, border, false);
-    afo_fb_fill_rect(fb, w, h, px + pw - sc, py, sc, ph, border, false);
+static void blit_clean_earth_bg(const AfoArcadeGfx *gfx, uint16_t *fb, int w, int h) {
+    if (gfx && gfx->earth_bg.pixels) {
+        afo_gfx_blit_backdrop(&gfx->earth_bg, fb, w, h);
+    } else {
+        for (int i = 0; i < w * h; ++i) fb[i] = 0x0043u;
+    }
 }
 
 static void draw_mission_card(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
                               uint16_t *fb, int w, int h) {
     AfoMissionCard mc = arcade_mission_card(a->is_alien, a->stage_idx);
     int sc = (w >= 340 && h >= 360) ? 2 : 1;
-    const AfoRgb565Img *card = a->is_alien ? &gfx->mission_card_alien : &gfx->mission_card_army;
-    int pw = 166 * sc;
-    int ph = 60 * sc;
-    int px = (w - pw) / 2;
-    int py = (h - ph) / 2 - 12 * sc;
-    if (card->pixels) {
-        afo_gfx_blit_keyed(card, fb, w, h, px, py, sc);
-    } else {
-        uint16_t border = a->is_alien ? 0xF81Fu : 0x07E0u;
-        draw_panel_frame(fb, w, h, px, py, pw, ph, 0x0022u, border, sc, true);
-    }
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 8 * sc,  mc.title, a->is_alien ? 0x07FFu : 0xFFE0u, sc);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 23 * sc, mc.line1, 0xFFFFu, sc);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 35 * sc, mc.line2, 0xFFE0u, sc);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 46 * sc, mc.line3, 0xBDF7u, sc);
+    int py = (h - 56 * sc) / 2 - 8 * sc;
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py,           mc.title, a->is_alien ? 0x07FFu : 0xFFE0u, sc);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 15 * sc, mc.line1, 0xFFFFu, sc);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 29 * sc, mc.line2, 0xFFE0u, sc);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, py + 43 * sc, mc.line3, a->is_alien ? 0xF81Fu : 0x3FE0u, sc);
 }
 
 static void draw_continue_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
                                 uint32_t vclock_ms, uint16_t *fb, int w, int h) {
     int sc = (w >= 340 && h >= 360) ? 2 : 1;
-    int ox = (w - AFO_FB_WIDTH * sc) / 2;
     int oy = (h - AFO_FB_HEIGHT * sc) / 2;
 
-    if (gfx && gfx->continue_bg.pixels) {
-        afo_gfx_blit_backdrop(&gfx->continue_bg, fb, w, h);
-    } else {
-        int pw = 160 * sc, ph = 98 * sc;
-        draw_panel_frame(fb, w, h, (w - pw) / 2, (h - ph) / 2, pw, ph, 0x1804u, 0xFFE0u, sc, true);
-    }
+    blit_clean_earth_bg(gfx, fb, w, h);
 
-    /* Bold header above Earth radar */
-    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 6 * sc, "CONTINUE?", 0xFFE0u, sc);
+    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 14 * sc, "CONTINUE?", 0xFFE0u, sc);
 
-    /* Large countdown digit centered in the green Earth radar reticle */
     int secs = (a->continue_ms + 999) / 1000;
     if (secs < 0) secs = 0;
     if (secs > 9) secs = 9;
     char num[8];
     snprintf(num, sizeof(num), "%d", secs);
-    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 50 * sc, num,
+    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 64 * sc, num,
                                (secs <= 3) ? 0xF986u : 0xFFFFu, sc * 2);
 
-    /* Lower riveted silver-steel terminal box (y=128..182) */
     char cred[40];
-    snprintf(cred, sizeof(cred), "CONT:%d   NEXT DIV /%d", a->continues_used, a->continues_used + 2);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 135 * sc, cred, 0x07FFu, sc);
+    snprintf(cred, sizeof(cred), "CONT:%d   NEXT /%d", a->continues_used, a->continues_used + 2);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 132 * sc, cred, 0x07FFu, sc);
 
     if (((vclock_ms / 350u) & 1u) == 0u) {
-        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 150 * sc, "PRESS ENTER / FIRE", 0x3FE0u, sc);
+        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 154 * sc, "PRESS FIRE", 0xFFE0u, sc);
     }
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 165 * sc, "BACK / ESC: END RUN", 0xCE79u, sc);
-    (void)ox;
 }
 
 static void draw_results_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
@@ -2483,43 +2461,37 @@ static void draw_results_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
     int ox = (w - AFO_FB_WIDTH * sc) / 2;
     int oy = (h - AFO_FB_HEIGHT * sc) / 2;
 
-    if (gfx && gfx->results_bg.pixels) {
-        afo_gfx_blit_backdrop(&gfx->results_bg, fb, w, h);
-    } else {
-        int pw = 168 * sc, ph = 132 * sc;
-        uint16_t border = (a->stages_cleared >= 3) ? 0x07E0u : 0xF800u;
-        draw_panel_frame(fb, w, h, (w - pw) / 2, (h - ph) / 2, pw, ph, 0x0823u, border, sc, true);
-    }
+    blit_clean_earth_bg(gfx, fb, w, h);
 
-    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 20 * sc, "RESULTS", 0xFFE0u, sc);
+    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 16 * sc, "RESULTS", 0xFFE0u, sc);
 
     char lbuf[24], rbuf[24];
     int lx = ox + 19 * sc;
     int rx_edge = ox + 156 * sc;
-    int ry = oy + 56 * sc;
+    int ry = oy + 48 * sc;
 
     snprintf(lbuf, sizeof(lbuf), "KILLS: %u", a->kills);
     snprintf(rbuf, sizeof(rbuf), "+%u", a->combat_score);
     afo_gfx_draw_text(gfx, false, fb, w, h, lx, ry, lbuf, 0xFFFFu, sc);
     afo_gfx_draw_text(gfx, false, fb, w, h, rx_edge - afo_gfx_text_width(gfx, false, rbuf, sc), ry, rbuf, 0xFFFFu, sc);
-    ry += 11 * sc;
+    ry += 14 * sc;
 
     snprintf(lbuf, sizeof(lbuf), "STAGES: %d", a->stages_cleared);
     snprintf(rbuf, sizeof(rbuf), "+%u", a->stage_bonus);
     afo_gfx_draw_text(gfx, false, fb, w, h, lx, ry, lbuf, 0xFFFFu, sc);
     afo_gfx_draw_text(gfx, false, fb, w, h, rx_edge - afo_gfx_text_width(gfx, false, rbuf, sc), ry, rbuf, 0xFFFFu, sc);
-    ry += 11 * sc;
+    ry += 14 * sc;
 
     snprintf(lbuf, sizeof(lbuf), "DEATHS: %u", a->deaths);
     snprintf(rbuf, sizeof(rbuf), "-%u", a->death_penalty);
     afo_gfx_draw_text(gfx, false, fb, w, h, lx, ry, lbuf, 0xFBE0u, sc);
     afo_gfx_draw_text(gfx, false, fb, w, h, rx_edge - afo_gfx_text_width(gfx, false, rbuf, sc), ry, rbuf, 0xFBE0u, sc);
-    ry += 11 * sc;
+    ry += 14 * sc;
 
     snprintf(rbuf, sizeof(rbuf), "%u", a->gross_score);
     afo_gfx_draw_text(gfx, false, fb, w, h, lx, ry, "GROSS", 0x07FFu, sc);
     afo_gfx_draw_text(gfx, false, fb, w, h, rx_edge - afo_gfx_text_width(gfx, false, rbuf, sc), ry, rbuf, 0x07FFu, sc);
-    ry += 11 * sc;
+    ry += 14 * sc;
 
     uint16_t ccol = (a->continues_used > 0) ? 0xFBE0u : 0x3FE0u;
     snprintf(lbuf, sizeof(lbuf), "CONT: %d", a->continues_used);
@@ -2527,11 +2499,9 @@ static void draw_results_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
     afo_gfx_draw_text(gfx, false, fb, w, h, lx, ry, lbuf, ccol, sc);
     afo_gfx_draw_text(gfx, false, fb, w, h, rx_edge - afo_gfx_text_width(gfx, false, rbuf, sc), ry, rbuf, ccol, sc);
 
-    /* Divider line + Final Score + 32x32 Metallic Rank Medal (S/A/B/C) */
-    afo_fb_fill_rect(fb, w, h, ox + 18 * sc, oy + 114 * sc, 140 * sc, sc, 0x366Au, false);
-    afo_gfx_draw_text(gfx, false, fb, w, h, ox + 20 * sc, oy + 121 * sc, "FINAL SCORE", 0x07FFu, sc);
+    afo_gfx_draw_text(gfx, false, fb, w, h, ox + 20 * sc, oy + 128 * sc, "FINAL SCORE", 0x07FFu, sc);
     snprintf(rbuf, sizeof(rbuf), "%06u", a->final_score);
-    afo_gfx_draw_text(gfx, true, fb, w, h, ox + 19 * sc, oy + 132 * sc, rbuf, 0xFFE0u, sc);
+    afo_gfx_draw_text(gfx, true, fb, w, h, ox + 19 * sc, oy + 141 * sc, rbuf, 0xFFE0u, sc);
 
     int rank_idx = 3;
     if (a->final_rank == 'S') rank_idx = 0;
@@ -2539,14 +2509,12 @@ static void draw_results_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
     else if (a->final_rank == 'B') rank_idx = 2;
     if (gfx && gfx->rank_badges.pixels) {
         afo_gfx_blit_sub_keyed(&gfx->rank_badges, rank_idx * 32, 0, 32, 32,
-                               fb, w, h, ox + 122 * sc, oy + 119 * sc, sc);
+                               fb, w, h, ox + 122 * sc, oy + 128 * sc, sc);
     } else {
         char rb[16];
         snprintf(rb, sizeof(rb), "RANK %c", a->final_rank);
-        afo_gfx_draw_text(gfx, false, fb, w, h, ox + 116 * sc, oy + 132 * sc, rb, 0xFFE0u, sc);
+        afo_gfx_draw_text(gfx, false, fb, w, h, ox + 116 * sc, oy + 141 * sc, rb, 0xFFE0u, sc);
     }
-
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 168 * sc, "ENTER / FIRE: CONTINUE", 0x3FE0u, sc);
 }
 
 static void draw_initials_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
@@ -2555,72 +2523,53 @@ static void draw_initials_modal(const AfoArcadeGfx *gfx, const AfoArcadeState *a
     int ox = (w - AFO_FB_WIDTH * sc) / 2;
     int oy = (h - AFO_FB_HEIGHT * sc) / 2;
 
-    if (gfx && gfx->enterscore_bg.pixels) {
-        afo_gfx_blit_backdrop(&gfx->enterscore_bg, fb, w, h);
-    } else {
-        int pw = 160 * sc, ph = 104 * sc;
-        draw_panel_frame(fb, w, h, (w - pw) / 2, (h - ph) / 2, pw, ph, 0x0823u, 0x07FFu, sc, true);
-    }
+    blit_clean_earth_bg(gfx, fb, w, h);
 
-    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 20 * sc, "HIGH SCORE", 0xFFE0u, sc);
+    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 22 * sc, "HIGH SCORE", 0xFFE0u, sc);
 
     char sc_line[36];
     snprintf(sc_line, sizeof(sc_line), "SCORE %06u  RANK %c", a->final_score, a->final_rank);
     afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 54 * sc, sc_line, 0xFFFFu, sc);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 76 * sc, "ENTER YOUR INITIALS", 0x07FFu, sc);
+    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 76 * sc, "ENTER INITIALS", 0x07FFu, sc);
 
-    /* Three baked 32x34 letter boxes at x=32, 72, 112, y=96 */
     bool blink = ((vclock_ms / 250u) & 1u) != 0u;
     for (int i = 0; i < 3; ++i) {
-        int bx0 = ox + (32 + i * 40) * sc;
-        int by0 = oy + 96 * sc;
+        int cx = ox + (48 + i * 40) * sc;
+        int y = oy + 108 * sc;
         bool sel = (i == a->entry_slot);
         if (sel) {
-            uint16_t hi = blink ? 0xFFE0u : 0x3FE0u;
-            afo_fb_fill_rect(fb, w, h, bx0 + sc, by0 + sc, 30 * sc, sc, hi, false);
-            afo_fb_fill_rect(fb, w, h, bx0 + sc, by0 + 32 * sc, 30 * sc, sc, hi, false);
-            afo_fb_fill_rect(fb, w, h, bx0 + sc, by0 + sc, sc, 32 * sc, hi, false);
-            afo_fb_fill_rect(fb, w, h, bx0 + 30 * sc, by0 + sc, sc, 32 * sc, hi, false);
-            afo_gfx_draw_text_centered(gfx, false, fb, w, h, bx0 + 16 * sc, by0 - 9 * sc, "^", hi, sc);
+            afo_gfx_draw_text_centered(gfx, false, fb, w, h, cx, y - 14 * sc, "^", 0xFFE0u, sc);
+            afo_gfx_draw_text_centered(gfx, false, fb, w, h, cx, y + 21 * sc, "v", 0xFFE0u, sc);
         }
         char ch[2] = { a->entry_initials[i], '\0' };
-        uint16_t col = sel ? (blink ? 0xFFE0u : 0xFFFFu) : 0xCE79u;
-        afo_gfx_draw_text_centered(gfx, true, fb, w, h, bx0 + 16 * sc, by0 + 9 * sc, ch, col, sc);
+        uint16_t col = sel ? (blink ? 0xFFE0u : 0xFFFFu) : 0xFFFFu;
+        afo_gfx_draw_text_centered(gfx, true, fb, w, h, cx, y, ch, col, sc);
     }
-
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 140 * sc, "UP/DN:CHAR  L/R:SLOT", 0xBDF7u, sc);
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 168 * sc, "ENTER / FIRE: CONFIRM", 0x3FE0u, sc);
 }
 
 static void draw_top10_panel(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
                              uint16_t *fb, int w, int h, bool full_cover, const char *footer) {
     (void)full_cover;
+    (void)footer;
     int sc = (w >= 340 && h >= 360) ? 2 : 1;
     int ox = (w - AFO_FB_WIDTH * sc) / 2;
     int oy = (h - AFO_FB_HEIGHT * sc) / 2;
 
-    if (gfx && gfx->highscore_bg.pixels) {
-        afo_gfx_blit_backdrop(&gfx->highscore_bg, fb, w, h);
-    } else {
-        afo_fb_fill_rect(fb, w, h, 0, 0, w, h, 0x0823u, false);
-        draw_panel_frame(fb, w, h, ox + 4 * sc, oy + 28 * sc, 168 * sc, 152 * sc, 0x0823u, 0x07FFu, sc, false);
-    }
+    blit_clean_earth_bg(gfx, fb, w, h);
 
-    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 13 * sc, "TOP 10", 0xFFE0u, sc);
-
-    /* Column header inside baked bar (y=40..55) */
-    afo_gfx_draw_text(gfx, false, fb, w, h, ox + 15 * sc, oy + 44 * sc, "NO NAME SCORE  SIDE R", 0x07FFu, sc);
+    afo_gfx_draw_text_centered(gfx, true, fb, w, h, w / 2, oy + 12 * sc, "TOP 10", 0xFFE0u, sc);
+    afo_gfx_draw_text(gfx, false, fb, w, h, ox + 15 * sc, oy + 38 * sc, "NO NAME SCORE  SIDE R", 0x07FFu, sc);
 
     if (a->high_score_count == 0u) {
-        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 96 * sc, "NO ARCADE SCORES YET", 0xCE79u, sc);
-        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 112 * sc, "PLAY ARCADE MODE!", 0xFFE0u, sc);
+        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 96 * sc, "NO ARCADE SCORES YET", 0xFFFFu, sc);
+        afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 114 * sc, "PLAY ARCADE MODE!", 0xFFE0u, sc);
     } else {
         for (uint32_t i = 0; i < a->high_score_count && i < AFO_ARCADE_MAX_SCORES; ++i) {
             const AfoArcadeEntry *e = &a->high_scores[i];
-            int ry = oy + (61 + (int)i * 11) * sc;
+            int ry = oy + (54 + (int)i * 13) * sc;
             bool hi = ((int)i == a->saved_row_idx);
             if (hi) {
-                afo_fb_fill_rect(fb, w, h, ox + 13 * sc, ry - sc, 150 * sc, 10 * sc, 0x1A86u, false);
+                afo_gfx_draw_text(gfx, false, fb, w, h, ox + 6 * sc, ry, ">", 0xFFE0u, sc);
             }
             char row[48];
             snprintf(row, sizeof(row), "%2u %3.3s  %06u %s %c",
@@ -2629,12 +2578,52 @@ static void draw_top10_panel(const AfoArcadeGfx *gfx, const AfoArcadeState *a,
                      e->score,
                      e->faction ? "ALN" : "ARM",
                      e->rank ? e->rank : 'C');
-            uint16_t rcol = hi ? 0xFFE0u : ((i == 0u) ? 0xFFE0u : 0xFFFFu);
+            uint16_t rcol = (hi || i == 0u) ? 0xFFE0u : 0xFFFFu;
             afo_gfx_draw_text(gfx, false, fb, w, h, ox + 15 * sc, ry, row, rcol, sc);
         }
     }
+}
 
-    afo_gfx_draw_text_centered(gfx, false, fb, w, h, w / 2, oy + 196 * sc, footer, 0xFFFFu, sc);
+void afo_restoration_preview_arcade(AfoRestoration *r, const char *mode) {
+    if (!r || !mode || !mode[0]) return;
+    AfoArcadeState *a = &r->arcade;
+    a->active = true;
+    a->saved_row_idx = -1;
+    if (strcmp(mode, "continue") == 0) {
+        a->phase = ARCADE_PHASE_CONTINUE;
+        a->continue_ms = 8200;
+        a->continues_used = 1;
+    } else if (strcmp(mode, "results") == 0) {
+        a->phase = ARCADE_PHASE_RESULTS;
+        a->kills = 45;
+        a->combat_score = 22500;
+        a->stages_cleared = 3;
+        a->stage_bonus = 6000;
+        a->deaths = 1;
+        a->death_penalty = 500;
+        a->gross_score = 28000;
+        a->continues_used = 0;
+        a->final_score = 28000;
+        a->final_rank = 'S';
+    } else if (strcmp(mode, "initials") == 0) {
+        a->phase = ARCADE_PHASE_INITIALS;
+        a->final_score = 28000;
+        a->final_rank = 'S';
+        memcpy(a->entry_initials, "AFO", 4);
+        a->entry_slot = 1;
+    } else if (strcmp(mode, "top10") == 0) {
+        static const AfoArcadeEntry k_sample[5] = {
+            { 28000u, 45u, 3u, 0u, 1u, 0u, 'S', "AFO" },
+            { 21400u, 36u, 2u, 1u, 1u, 0u, 'A', "KAI" },
+            { 16800u, 29u, 2u, 0u, 2u, 1u, 'A', "REX" },
+            { 12500u, 22u, 1u, 1u, 2u, 1u, 'B', "ZOG" },
+            {  8900u, 15u, 1u, 0u, 3u, 2u, 'B', "ACE" }
+        };
+        a->phase = ARCADE_PHASE_TOP10;
+        a->high_score_count = 5u;
+        memcpy(a->high_scores, k_sample, sizeof(k_sample));
+        a->saved_row_idx = 0;
+    }
 }
 
 void afo_restoration_post_frame(AfoRestoration *r, uint32_t frame_num, uint32_t dt_ms,
@@ -2868,17 +2857,10 @@ void afo_restoration_post_frame(AfoRestoration *r, uint32_t frame_num, uint32_t 
 
         int loop_num = (a->stage_idx / AFO_ARCADE_STAGES) + 1;
         int cur_div  = a->continues_used + 1;
-        const AfoRgb565Img *hbar = a->is_alien ? &r->gfx.hud_bar_alien : &r->gfx.hud_bar_army;
         if (hires_2x || w == AFO_FB_WIDTH) {
-            /* Authentic 176x12 (or 2x 352x24) beveled bottom Arcade HUD strip (3 telemetry bays) */
+            /* Floating outlined Arcade telemetry along the bottom edge (zero solid bar) */
             int bsc = hires_2x ? 2 : 1;
             int bar_x = (w - 176 * bsc) / 2;
-            int bar_y = h - 12 * bsc;
-            if (hbar->pixels) {
-                afo_gfx_blit_opaque(hbar, fb, w, h, bar_x, bar_y, bsc);
-            } else {
-                afo_fb_fill_rect(fb, w, h, bar_x, bar_y, 176 * bsc, 12 * bsc, 0x0021u, true);
-            }
             char b1[32], b2[32], b3[32];
             snprintf(b1, sizeof(b1), "S%d L%d", a->stage_idx + 1, loop_num);
             snprintf(b2, sizeof(b2), "%06u", a->combat_score);
@@ -2887,10 +2869,10 @@ void afo_restoration_post_frame(AfoRestoration *r, uint32_t frame_num, uint32_t 
             } else {
                 snprintf(b3, sizeof(b3), "L:%02d /%d", rem, cur_div);
             }
-            int ty = bar_y + 2 * bsc;
-            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 29 * bsc,  ty, b1, a->is_alien ? 0x07FFu : 0x3FE0u, bsc);
-            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 91 * bsc,  ty, b2, 0xFFE0u, bsc);
-            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 149 * bsc, ty, b3, 0xFFFFu, bsc);
+            int ty = h - 10 * bsc;
+            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 28 * bsc,  ty, b1, a->is_alien ? 0x07FFu : 0x3FE0u, bsc);
+            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 88 * bsc,  ty, b2, 0xFFE0u, bsc);
+            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, bar_x + 148 * bsc, ty, b3, 0xFFFFu, bsc);
         } else {
             /* Widescreen (368x208) left & right wings of centered top bar using arcade_small.pcx */
             char l1[40], l2[40];
@@ -2927,17 +2909,11 @@ void afo_restoration_post_frame(AfoRestoration *r, uint32_t frame_num, uint32_t 
             draw_mission_card(&r->gfx, a, fb, w, h);
         }
 
-        /* Event banner (Kill / Med-Bot / Stage Complete / Respawn) on beveled banner_strip.pcx */
+        /* Floating outlined event banner text directly over the 3D scene */
         if (a->banner_ms > 0u && a->banner_text[0]) {
             int bsc = hires_2x ? 2 : 1;
-            int bx = (w - 168 * bsc) / 2;
-            int by = hires_2x ? (h - 30 * bsc) : ((w > AFO_FB_WIDTH) ? (h - 20) : (h - 30));
-            if (r->gfx.banner_strip.pixels) {
-                afo_gfx_blit_keyed(&r->gfx.banner_strip, fb, w, h, bx, by, bsc);
-            } else {
-                afo_fb_fill_rect(fb, w, h, bx, by, 168 * bsc, 16 * bsc, 0x0100u, true);
-            }
-            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, w / 2, by + 4 * bsc,
+            int by = hires_2x ? (h - 26 * bsc) : ((w > AFO_FB_WIDTH) ? (h - 16) : (h - 26));
+            afo_gfx_draw_text_centered(&r->gfx, false, fb, w, h, w / 2, by,
                                        a->banner_text, 0xFFE0u, bsc);
         }
     } else if (on_arcade_rankings && r->cfg->arcade_mode != AFO_ARCADE_OFF) {

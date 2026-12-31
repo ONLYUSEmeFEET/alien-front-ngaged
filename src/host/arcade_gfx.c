@@ -64,6 +64,17 @@ static void get_exe_dir(char *buf, size_t sz) {
  * 1) Check assets/arcade_pack/<rel> relative to CWD or executable directory (allows PC
  *    using canonical unmodified AFO.cfl to render all custom baked Arcade assets cleanly).
  * 2) Fallback to AFO.cfl (for patched N-Gage CFLs running on PC without loose assets/). */
+static bool load_cfl_only_pcx(const char *cfl_path, const char *rel, AfoRgb565Img *out) {
+    memset(out, 0, sizeof(*out));
+    if (!cfl_path || !cfl_path[0] || !rel) return false;
+    uint32_t len = 0;
+    uint8_t *buf = afo_cfl_extract_entry(cfl_path, rel, &len);
+    if (!buf) return false;
+    bool ok = afo_pcx_decode_rgb565(buf, len, out);
+    free(buf);
+    return ok;
+}
+
 static bool load_arcade_asset(const char *cfl_path, const char *exe_dir,
                               const char *rel, AfoRgb565Img *out, bool prefer_cfl) {
     memset(out, 0, sizeof(*out));
@@ -166,6 +177,13 @@ void afo_arcade_gfx_init(AfoArcadeGfx *g, const char *cfl_path) {
     count += load_arcade_asset(cfl_path, exe_dir, "enterscore_background.pcx", &g->enterscore_bg, false);
     count += load_arcade_asset(cfl_path, exe_dir, "highscore_background.pcx", &g->highscore_bg, false);
 
+    /* Clean box-free Earth-in-space backdrop loaded directly from canonical AFO.cfl */
+    if (!load_cfl_only_pcx(cfl_path, "highscore_background.pcx", &g->earth_bg)) {
+        if (!load_cfl_only_pcx(cfl_path, "generic_background.pcx", &g->earth_bg)) {
+            load_cfl_only_pcx(cfl_path, "main_menu_stars.pcx", &g->earth_bg);
+        }
+    }
+
     init_bitmap_font(&g->font_small, 8, 8, 4, 1);
     init_bitmap_font(&g->font_big, 16, 16, 6, 1);
 
@@ -194,6 +212,7 @@ void afo_arcade_gfx_shutdown(AfoArcadeGfx *g) {
     free(g->enterscore_bg.pixels);
     free(g->highscore_bg.pixels);
     free(g->rank_badges.pixels);
+    free(g->earth_bg.pixels);
     memset(g, 0, sizeof(*g));
 }
 
@@ -298,6 +317,26 @@ int afo_gfx_text_width(const AfoArcadeGfx *g, bool big, const char *text, int sc
     return total;
 }
 
+static inline bool is_outline_source_px(uint16_t src) {
+    if (src == 0x0000u) return false;
+    uint32_t sr = (src >> 11) & 0x1Fu;
+    uint32_t sg = (src >> 5)  & 0x3Fu;
+    uint32_t sb =  src        & 0x1Fu;
+    return !(sr <= 4u && sg <= 8u && sb <= 5u);
+}
+
+static inline void stamp_block(uint16_t *fb, int w, int h, int bx, int by, int scale, uint16_t col) {
+    for (int sy = 0; sy < scale; ++sy) {
+        int py = by + sy;
+        if (py < 0 || py >= h) continue;
+        uint16_t *drow = &fb[py * w];
+        for (int sx = 0; sx < scale; ++sx) {
+            int px = bx + sx;
+            if (px >= 0 && px < w) drow[px] = col;
+        }
+    }
+}
+
 void afo_gfx_draw_text(const AfoArcadeGfx *g, bool big, uint16_t *fb, int w, int h,
                        int x, int y, const char *text, uint16_t tint_rgb565, int scale) {
     if (!fb || !text || scale < 1) return;
@@ -306,14 +345,12 @@ void afo_gfx_draw_text(const AfoArcadeGfx *g, bool big, uint16_t *fb, int w, int
         afo_fb_draw_text(fb, w, h, x, y, text, tint_rgb565, scale * (big ? 2 : 1));
         return;
     }
+
+    /* Pass 1: per-glyph 8-neighbor solid black outline. */
     int cx = x;
     for (const char *p = text; *p; ++p) {
         unsigned char c = (unsigned char)*p;
-        if (c == ' ') {
-            cx += f->space_adv * scale;
-            continue;
-        }
-        if (c < 33 || c > 126) {
+        if (c == ' ' || c < 33 || c > 126) {
             cx += f->space_adv * scale;
             continue;
         }
@@ -326,20 +363,43 @@ void afo_gfx_draw_text(const AfoArcadeGfx *g, bool big, uint16_t *fb, int w, int
 
         for (int row = 0; row < f->cell_h; ++row) {
             const uint16_t *srow = &f->img.pixels[(gy0 + row) * f->img.w + gx0];
-            for (int sy = 0; sy < scale; ++sy) {
-                int py = y + row * scale + sy;
-                if (py < 0 || py >= h) continue;
-                uint16_t *drow = &fb[py * w];
-                for (int col = 0; col < gw; ++col) {
-                    uint16_t src = srow[col];
-                    if (src == 0x0000u) continue;
-                    uint16_t out_px = modulate_rgb565(src, tint_rgb565);
-                    int bx = cx + col * scale;
-                    for (int sx = 0; sx < scale; ++sx) {
-                        int px = bx + sx;
-                        if (px >= 0 && px < w) drow[px] = out_px;
+            int py = y + row * scale;
+            for (int col = 0; col < gw; ++col) {
+                if (!is_outline_source_px(srow[col])) continue;
+                int bx = cx + col * scale;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        if (dx == 0 && dy == 0) continue;
+                        stamp_block(fb, w, h, bx + dx * scale, py + dy * scale, scale, 0x0000u);
                     }
                 }
+            }
+        }
+        cx += adv * scale;
+    }
+
+    /* Pass 2: modulated foreground glyphs. */
+    cx = x;
+    for (const char *p = text; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (c == ' ' || c < 33 || c > 126) {
+            cx += f->space_adv * scale;
+            continue;
+        }
+        int idx = (int)(c - 33);
+        int gx0 = (int)f->glyph_x0[idx];
+        int adv = (int)f->glyph_adv[idx];
+        int gy0 = idx * f->cell_h;
+        int gw  = f->cell_w - gx0;
+        if (gw > adv + 1) gw = adv + 1;
+
+        for (int row = 0; row < f->cell_h; ++row) {
+            const uint16_t *srow = &f->img.pixels[(gy0 + row) * f->img.w + gx0];
+            int py = y + row * scale;
+            for (int col = 0; col < gw; ++col) {
+                uint16_t src = srow[col];
+                if (src == 0x0000u) continue;
+                stamp_block(fb, w, h, cx + col * scale, py, scale, modulate_rgb565(src, tint_rgb565));
             }
         }
         cx += adv * scale;

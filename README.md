@@ -32,13 +32,16 @@ Native Windows x64 static recompilation and Nokia N-Gage restoration for the can
 
 ## What's Included
 
-- **Authentic Native x64 Port:** Launches into the original Alien Front title screen and campaigns by default. Authentic `176x208` resolution and `30 FPS` are the default settings, with native audio mixing and save rankings.
-- **Restored 1v1 Multiplayer:** Host or join 1v1 matches over UDP LAN, or toggle single-window 2P split-screen live with `F9`. Player 2 inherits all active Player 1 options automatically, and two players can share one keyboard or use dual SDL2 gamepads.
-- **Cut Content Restoration:** Fixes the missing 3D Alien Hovercraft player model, restores the unused destroyed M109A2 and Merkava tank wrecks, enables the unused 3D Army and Alien hangar selection scenes, and wires all 8 unused voice clips back into combat.
-- **3D Campaign Enemies & Arena Fixes:** Replaces campaign enemy billboards with their real 3D vehicle models on PC, patches the Army Base ground holes, and welds collision seams across all four multiplayer arenas so enemies cannot clip behind walls.
-- **Alien Front Arcade Mode:** Switch `GAME MODE` to `ARCADE` in `F10`, `afo_settings.ini`, or RecompLauncher. Play an endless 4-stage countdown loop (180-second start, +30 seconds per stage clear, 15 kills per stage, continues that divide your final score) with baked pixel fonts, custom splash and results screens, and a separate Arcade Top 10 table.
-- **PC Display, Audio & Key Remapping:** Switch between Authentic `176x208`, 2x Hi-Res `352x416`, and 16:9 Widescreen `368x208` in `F10`, enable optional Nokia N-Gage LCD display filters (`Nearest Neighbor`, `Smooth`, `N-Gage LCD`, `Smooth + N-Gage LCD` with adjustable grid and tone, by RazvanG), toggle `60 FPS`, toggle fullscreen with `Alt+Enter`, remap all P1, P1 Alt, and P2 Split-Screen keys in `F10 -> REMAP KEYS` or `afo_settings.ini`, and auto-load optional Dreamcast WAV packs from `packs/`.
-- **Standalone N-Gage `.bps` Patcher:** Patch your own canonical `AF.APP` and `AFO.cfl` into a playable Nokia N-Gage *Alien Front Arcade* MMC folder with baked Arcade assets, 3D enemies, and watertight arenas.
+- Native x64 port defaulting to authentic `176x208` at `30 FPS` with original audio mixing and saves.
+- Restored 1v1 multiplayer over UDP LAN or live 2P split-screen (`F9`) with shared keyboard or dual gamepads.
+- Restored Alien Hovercraft player model, destroyed tank wrecks, 3D Army/Alien hangars, and 8 unused voice clips.
+- Optional 3D campaign enemy models, Army Base ground hole fixes, and watertight multiplayer arena walls.
+- Endless 4-stage Arcade Mode (`F10 -> GAME`) with countdown timer, continues, rank medals, and a separate Top 10 table.
+- Authentic `176x208`, 2x `352x416`, and 16:9 `368x208` modes plus `60 FPS` and fullscreen (`Alt+Enter`).
+- Optional Nokia N-Gage LCD display filters (`Nearest`, `Smooth`, `N-Gage LCD`, `Smooth + LCD` by RazvanG).
+- Live key remapping (`F10 -> CONTROLS`) for `P1 MAIN`, `P1 ALT`, and `P2 SPLIT` profiles.
+- Optional Dreamcast WAV audio packs from `packs/` toggled via `AUDIO PACK` in `F10 -> GAME`.
+- Standalone `.bps` patcher for original Nokia N-Gage `AF.APP` and `AFO.cfl` files.
 
 ## How to Play
 
@@ -53,7 +56,7 @@ Settings are saved automatically to `afo_settings.ini`. Campaign saves and Arcad
 
 ## Controls & Hotkeys
 
-All keyboard bindings can be remapped live in `F10 -> REMAP KEYS` (`P1 MAIN`, `P1 ALT`, and `P2 SPLIT` profiles) or edited directly in `afo_settings.ini`.
+All keyboard bindings can be remapped live in `F10 -> CONTROLS` (`P1 MAIN`, `P1 ALT`, and `P2 SPLIT` profiles) or edited directly in `afo_settings.ini`.
 
 ### Single-Player Defaults (Keyboard + Numpad + Gamepad)
 
@@ -105,7 +108,7 @@ If only one gamepad is connected in split-screen mode, it controls Player 2 so P
 
 ## Optional `packs/` Audio Folder & Dreamcast Audio Importer
 
-Create a `packs/` folder next to `AlienFront_x64.exe` and keep `PACKS/ AUDIO` enabled in `F10`. When Dreamcast WAV music tracks are detected in `packs/`, the native Nokia XM music is muted automatically and each stage plays its matching track.
+Create a `packs/` folder next to `AlienFront_x64.exe` and keep `AUDIO PACK` enabled in `F10 -> GAME`. When Dreamcast WAV music tracks are detected in `packs/`, the native Nokia XM music is muted automatically and each stage plays its matching track.
 
 If you own a Dreamcast `.gdi` dump of *Alien Front Online* (or extracted `.ADX` files), run the included zero-dependency Python 3 importer to decode and populate `packs/`:
 
