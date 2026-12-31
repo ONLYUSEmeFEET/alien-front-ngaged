@@ -201,15 +201,7 @@ typedef struct {
     void     *surf_time3_alien;
     void     *surf_time2_army;
     void     *surf_time2_alien;
-    void     *surf_card_army;
-    void     *surf_card_alien;
-    void     *surf_bar_army;
-    void     *surf_bar_alien;
-    void     *surf_banner;
-    void     *surf_continue_bg;
-    void     *surf_results_bg;
-    void     *surf_enterscore_bg;
-    void     *surf_highscore_bg;
+    void     *surf_earth_bg;
     void     *surf_ranks;
 
     uint32_t        score_count;
@@ -406,15 +398,37 @@ static int text_width(const NgageFont *f, const char *s, int sc) {
     return tw;
 }
 
+static int is_outline_src(uint16_t src) {
+    if (src == 0x0000u) return 0;
+    uint32_t sr = (src >> 11) & 31u;
+    uint32_t sg = (src >> 5)  & 63u;
+    uint32_t sb =  src        & 31u;
+    return !(sr <= 4u && sg <= 8u && sb <= 5u);
+}
+
+static void stamp_px(uint16_t *fb, int fw, int fh, int bx, int by, int sc, uint16_t col) {
+    for (int sy = 0; sy < sc; ++sy) {
+        int py = by + sy;
+        if (py < 0 || py >= fh) continue;
+        uint16_t *drow = fb + py * fw;
+        for (int sx = 0; sx < sc; ++sx) {
+            int px = bx + sx;
+            if (px >= 0 && px < fw) drow[px] = col;
+        }
+    }
+}
+
 static NOINLINE void draw_text(const NgageFont *f, uint16_t *fb, int fw, int fh,
                       int x, int y, const char *s, uint16_t tint, int sc) {
-    if (!f || !f->ready || !fb || !s) return;
+    if (!f || !f->ready || !fb || !s || sc < 1) return;
     int iw = 0, ih = 0;
     uint16_t *spx = surf_pixels(f->surf, &iw, &ih);
     if (!spx) return;
+
+    /* Pass 1: per-glyph 8-neighbor solid black outline. */
     int cx = x;
-    while (*s) {
-        unsigned char c = (unsigned char)*s++;
+    for (const char *p = s; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
         if (c < 33u || c > 126u) {
             cx += (int)f->space_adv * sc;
             continue;
@@ -427,20 +441,42 @@ static NOINLINE void draw_text(const NgageFont *f, uint16_t *fb, int fw, int fh,
         if (gw > adv + 1) gw = adv + 1;
         for (int r = 0; r < (int)f->cell_h; ++r) {
             const uint16_t *srow = spx + (gy0 + r) * iw + gx0;
-            for (int sy = 0; sy < sc; ++sy) {
-                int py = y + r * sc + sy;
-                if (py < 0 || py >= fh) continue;
-                uint16_t *drow = fb + py * fw;
-                for (int col = 0; col < gw; ++col) {
-                    uint16_t p = srow[col];
-                    if (p == 0x0000u) continue;
-                    uint16_t mp = mod_rgb565(p, tint);
-                    int bx = cx + col * sc;
-                    for (int sx = 0; sx < sc; ++sx) {
-                        int px = bx + sx;
-                        if (px >= 0 && px < fw) drow[px] = mp;
+            int py = y + r * sc;
+            for (int col = 0; col < gw; ++col) {
+                if (!is_outline_src(srow[col])) continue;
+                int bx = cx + col * sc;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        if (dx == 0 && dy == 0) continue;
+                        stamp_px(fb, fw, fh, bx + dx * sc, py + dy * sc, sc, 0x0000u);
                     }
                 }
+            }
+        }
+        cx += adv * sc;
+    }
+
+    /* Pass 2: modulated foreground glyphs. */
+    cx = x;
+    for (const char *p = s; *p; ++p) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 33u || c > 126u) {
+            cx += (int)f->space_adv * sc;
+            continue;
+        }
+        int idx = (int)(c - 33u);
+        int gx0 = (int)f->x0[idx];
+        int adv = (int)f->adv[idx];
+        int gy0 = idx * (int)f->cell_h;
+        int gw  = (int)f->cell_w - gx0;
+        if (gw > adv + 1) gw = adv + 1;
+        for (int r = 0; r < (int)f->cell_h; ++r) {
+            const uint16_t *srow = spx + (gy0 + r) * iw + gx0;
+            int py = y + r * sc;
+            for (int col = 0; col < gw; ++col) {
+                uint16_t src = srow[col];
+                if (src == 0x0000u) continue;
+                stamp_px(fb, fw, fh, cx + col * sc, py, sc, mod_rgb565(src, tint));
             }
         }
         cx += adv * sc;
@@ -462,15 +498,7 @@ static void ensure_gfx_loaded(NgageArcadeState *a) {
     a->surf_time3_alien  = FN_LOAD_IMAGE("layout/game_screen/hud_time_3d_alien.pcx", 0u);
     a->surf_time2_army   = FN_LOAD_IMAGE("layout/game_screen/hud_time_digits.pcx", 0u);
     a->surf_time2_alien  = FN_LOAD_IMAGE("layout/game_screen/hud_time_digits_Alien.pcx", 0u);
-    a->surf_card_army    = FN_LOAD_IMAGE("layout/arcade/mission_card_army.pcx", 0u);
-    a->surf_card_alien   = FN_LOAD_IMAGE("layout/arcade/mission_card_alien.pcx", 0u);
-    a->surf_bar_army     = FN_LOAD_IMAGE("layout/arcade/hud_bar_army.pcx", 0u);
-    a->surf_bar_alien    = FN_LOAD_IMAGE("layout/arcade/hud_bar_alien.pcx", 0u);
-    a->surf_banner       = FN_LOAD_IMAGE("layout/arcade/banner_strip.pcx", 0u);
-    a->surf_continue_bg  = FN_LOAD_IMAGE("layout/arcade/continue_bg.pcx", 0u);
-    a->surf_results_bg   = FN_LOAD_IMAGE("layout/arcade/results_bg.pcx", 0u);
-    a->surf_enterscore_bg = FN_LOAD_IMAGE("enterscore_background.pcx", 0u);
-    a->surf_highscore_bg  = FN_LOAD_IMAGE("highscore_background.pcx", 0u);
+    a->surf_earth_bg     = FN_LOAD_IMAGE("highscore_background.pcx", 0u);
     a->surf_ranks        = FN_LOAD_IMAGE("layout/arcade/rank_badges.pcx", 0u);
 }
 
@@ -788,9 +816,7 @@ static NOINLINE void render_mission_card(NgageArcadeState *a, uint16_t *fb, int 
     };
 
     uint32_t slot = (uint32_t)a->stage_idx & 3u;
-    int px = (fw - 166) >> 1;
-    int py = ((fh - 60) >> 1) - 12;
-    blit_surf_full(a->is_alien ? a->surf_card_alien : a->surf_card_army, fb, fw, fh, px, py, 1);
+    int py = ((fh - 56) >> 1) - 8;
 
     char title[36], nbuf[8];
     str_copy(title, "STAGE ", sizeof(title));
@@ -800,37 +826,37 @@ static NOINLINE void render_mission_card(NgageArcadeState *a, uint16_t *fb, int 
     str_cat(title, a->is_alien ? k_alien_n[slot] : k_army_n[slot], sizeof(title));
 
     int cx = fw >> 1;
-    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 8,  title, a->is_alien ? 0x07FFu : 0xFFE0u, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 23, a->is_alien ? k_alien_l1[slot] : k_army_l1[slot], 0xFFFFu, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 35,
+    draw_text_c(&a->font_small, fb, fw, fh, cx, py,      title, a->is_alien ? 0x07FFu : 0xFFE0u, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 15, a->is_alien ? k_alien_l1[slot] : k_army_l1[slot], 0xFFFFu, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 29,
                 a->is_alien ? "DESTROY 15 EARTH TANKS" : "DESTROY 15 ALIEN UNITS", 0xFFE0u, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 46, a->is_alien ? k_alien_l3[slot] : k_army_l3[slot], 0xBDF7u, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, cx, py + 43,
+                a->is_alien ? k_alien_l3[slot] : k_army_l3[slot], a->is_alien ? 0xF81Fu : 0x3FE0u, 1);
 }
 
 static NOINLINE void render_continue_screen(NgageArcadeState *a, uint16_t *fb, int fw, int fh) {
-    blit_surf_full(a->surf_continue_bg, fb, fw, fh, 0, 0, 0);
+    blit_surf_full(a->surf_earth_bg, fb, fw, fh, 0, 0, 0);
     int cx = fw >> 1;
-    draw_text_c(&a->font_big, fb, fw, fh, cx, 6, "CONTINUE?", 0xFFE0u, 1);
+    draw_text_c(&a->font_big, fb, fw, fh, cx, 14, "CONTINUE?", 0xFFE0u, 1);
 
     int secs = (a->continue_ms + 999);
     secs = (secs > 0) ? (int)u32_divmod((uint32_t)secs, 1000u, (uint32_t *)0) : 0;
     if (secs > 9) secs = 9;
     char d[2] = { (char)('0' + secs), '\0' };
-    draw_text_c(&a->font_big, fb, fw, fh, cx, 50, d, (secs <= 3) ? 0xF986u : 0xFFFFu, 2);
+    draw_text_c(&a->font_big, fb, fw, fh, cx, 64, d, (secs <= 3) ? 0xF986u : 0xFFFFu, 2);
 
     char line[36], nb[8];
     str_copy(line, "CONT:", sizeof(line));
     fmt_u32(nb, (uint32_t)a->continues_used, 1);
     str_cat(line, nb, sizeof(line));
-    str_cat(line, "   NEXT DIV /", sizeof(line));
+    str_cat(line, "   NEXT /", sizeof(line));
     fmt_u32(nb, (uint32_t)(a->continues_used + 2), 1);
     str_cat(line, nb, sizeof(line));
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 135, line, 0x07FFu, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, cx, 132, line, 0x07FFu, 1);
 
     if (((FN_GET_TICK() >> 8) & 1u) == 0u) {
-        draw_text_c(&a->font_small, fb, fw, fh, cx, 150, "PRESS OK / 5: PLAY", 0x3FE0u, 1);
+        draw_text_c(&a->font_small, fb, fw, fh, cx, 154, "PRESS FIRE", 0xFFE0u, 1);
     }
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 165, "BACK / 7: END RUN", 0xCE79u, 1);
 }
 
 typedef struct {
@@ -886,33 +912,30 @@ static NOINLINE void draw_res_row(const NgageFont *f, const NgageFb *dst, int y,
 
 static NOINLINE void render_results_screen(NgageArcadeState *a, uint16_t *fb, int fw, int fh) {
     NgageFb dst = { fb, fw, fh };
-    blit_surf_full(a->surf_results_bg, fb, fw, fh, 0, 0, 0);
+    blit_surf_full(a->surf_earth_bg, fb, fw, fh, 0, 0, 0);
     int cx = fw >> 1;
-    draw_text_fb_c(&a->font_big, &dst, PACK_XY(cx, 20), "RESULTS", PACK_TS(0xFFE0u, 1));
+    draw_text_fb_c(&a->font_big, &dst, PACK_XY(cx, 16), "RESULTS", PACK_TS(0xFFE0u, 1));
 
-    draw_res_row(&a->font_small, &dst, 56,  "KILLS: ",  a->kills, '+', a->combat_score, 0xFFFFu);
-    draw_res_row(&a->font_small, &dst, 67,  "STAGES: ", (uint32_t)a->stages_cleared, '+', a->stage_bonus, 0xFFFFu);
-    draw_res_row(&a->font_small, &dst, 78,  "DEATHS: ", a->deaths, '-', a->death_penalty, 0xFBE0u);
-    draw_res_row(&a->font_small, &dst, 89,  "GROSS",    0xFFFFFFFFu, '\0', a->gross_score, 0x07FFu);
-    draw_res_row(&a->font_small, &dst, 100, "CONT: ",   (uint32_t)a->continues_used, '/', (uint32_t)(a->continues_used + 1),
+    draw_res_row(&a->font_small, &dst, 48,  "KILLS: ",  a->kills, '+', a->combat_score, 0xFFFFu);
+    draw_res_row(&a->font_small, &dst, 62,  "STAGES: ", (uint32_t)a->stages_cleared, '+', a->stage_bonus, 0xFFFFu);
+    draw_res_row(&a->font_small, &dst, 76,  "DEATHS: ", a->deaths, '-', a->death_penalty, 0xFBE0u);
+    draw_res_row(&a->font_small, &dst, 90,  "GROSS",    0xFFFFFFFFu, '\0', a->gross_score, 0x07FFu);
+    draw_res_row(&a->font_small, &dst, 104, "CONT: ",   (uint32_t)a->continues_used, '/', (uint32_t)(a->continues_used + 1),
                  (a->continues_used > 0) ? 0xFBE0u : 0x3FE0u);
 
-    fb_fill(fb, fw, fh, 18, 114, 140, 1, 0x366Au);
-    draw_text_fb(&a->font_small, &dst, PACK_XY(20, 121), "FINAL SCORE", PACK_TS(0x07FFu, 1));
+    draw_text_fb(&a->font_small, &dst, PACK_XY(20, 128), "FINAL SCORE", PACK_TS(0x07FFu, 1));
     char fbuf[12];
     fmt_u32(fbuf, a->final_score, 6);
-    draw_text_fb(&a->font_big, &dst, PACK_XY(19, 132), fbuf, PACK_TS(0xFFE0u, 1));
+    draw_text_fb(&a->font_big, &dst, PACK_XY(19, 141), fbuf, PACK_TS(0xFFE0u, 1));
 
     int ridx = (a->final_rank == 'S') ? 0 : (a->final_rank == 'A') ? 1 : (a->final_rank == 'B') ? 2 : 3;
-    blit_surf_sub(a->surf_ranks, ridx * 32, 0, 32, 32, fb, fw, fh, 122, 119, 1);
-
-    draw_text_fb_c(&a->font_small, &dst, PACK_XY(cx, 168), "PRESS OK / 5: NEXT", PACK_TS(0x3FE0u, 1));
+    blit_surf_sub(a->surf_ranks, ridx * 32, 0, 32, 32, fb, fw, fh, 122, 128, 1);
 }
 
 static NOINLINE void render_initials_screen(NgageArcadeState *a, uint16_t *fb, int fw, int fh) {
-    blit_surf_full(a->surf_enterscore_bg, fb, fw, fh, 0, 0, 0);
+    blit_surf_full(a->surf_earth_bg, fb, fw, fh, 0, 0, 0);
     int cx = fw >> 1;
-    draw_text_c(&a->font_big, fb, fw, fh, cx, 20, "HIGH SCORE", 0xFFE0u, 1);
+    draw_text_c(&a->font_big, fb, fw, fh, cx, 22, "HIGH SCORE", 0xFFE0u, 1);
 
     char line[32], nb[12];
     str_copy(line, "SCORE ", sizeof(line));
@@ -922,45 +945,38 @@ static NOINLINE void render_initials_screen(NgageArcadeState *a, uint16_t *fb, i
     char rk[2] = { a->final_rank, '\0' };
     str_cat(line, rk, sizeof(line));
     draw_text_c(&a->font_small, fb, fw, fh, cx, 54, line, 0xFFFFu, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 76, "ENTER YOUR INITIALS", 0x07FFu, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, cx, 76, "ENTER INITIALS", 0x07FFu, 1);
 
     int blink = ((FN_GET_TICK() >> 8) & 1u) != 0u;
     for (int i = 0; i < 3; ++i) {
-        int bx0 = 32 + i * 40;
-        int by0 = 96;
+        int icx = 48 + i * 40;
+        int iy  = 108;
         int sel = (i == (int)a->entry_slot);
         if (sel) {
-            uint16_t hi = blink ? 0xFFE0u : 0x3FE0u;
-            fb_fill(fb, fw, fh, bx0 + 1, by0 + 1, 30, 1, hi);
-            fb_fill(fb, fw, fh, bx0 + 1, by0 + 32, 30, 1, hi);
-            fb_fill(fb, fw, fh, bx0 + 1, by0 + 1, 1, 32, hi);
-            fb_fill(fb, fw, fh, bx0 + 30, by0 + 1, 1, 32, hi);
-            draw_text_c(&a->font_small, fb, fw, fh, bx0 + 16, by0 - 9, "^", hi, 1);
+            draw_text_c(&a->font_small, fb, fw, fh, icx, iy - 14, "^", 0xFFE0u, 1);
+            draw_text_c(&a->font_small, fb, fw, fh, icx, iy + 21, "v", 0xFFE0u, 1);
         }
         char ch[2] = { a->entry_initials[i], '\0' };
-        uint16_t col = sel ? (blink ? 0xFFE0u : 0xFFFFu) : 0xCE79u;
-        draw_text_c(&a->font_big, fb, fw, fh, bx0 + 16, by0 + 9, ch, col, 1);
+        uint16_t col = sel ? (blink ? 0xFFE0u : 0xFFFFu) : 0xFFFFu;
+        draw_text_c(&a->font_big, fb, fw, fh, icx, iy, ch, col, 1);
     }
-
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 140, "UP/DN:CHAR  L/R:SLOT", 0xBDF7u, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 168, "PRESS OK / 5: SAVE", 0x3FE0u, 1);
 }
 
-static NOINLINE void render_top10_screen(NgageArcadeState *a, uint16_t *fb, int fw, int fh, const char *footer) {
-    blit_surf_full(a->surf_highscore_bg, fb, fw, fh, 0, 0, 0);
+static NOINLINE void render_top10_screen(NgageArcadeState *a, uint16_t *fb, int fw, int fh) {
+    blit_surf_full(a->surf_earth_bg, fb, fw, fh, 0, 0, 0);
     int cx = fw >> 1;
-    draw_text_c(&a->font_big, fb, fw, fh, cx, 13, "TOP 10", 0xFFE0u, 1);
-    draw_text(&a->font_small, fb, fw, fh, 15, 44, "NO NAME SCORE  SIDE R", 0x07FFu, 1);
+    draw_text_c(&a->font_big, fb, fw, fh, cx, 12, "TOP 10", 0xFFE0u, 1);
+    draw_text(&a->font_small, fb, fw, fh, 15, 38, "NO NAME SCORE  SIDE R", 0x07FFu, 1);
 
     if (a->score_count == 0u) {
-        draw_text_c(&a->font_small, fb, fw, fh, cx, 96,  "NO ARCADE SCORES YET", 0xCE79u, 1);
-        draw_text_c(&a->font_small, fb, fw, fh, cx, 112, "PLAY ARCADE MODE!", 0xFFE0u, 1);
+        draw_text_c(&a->font_small, fb, fw, fh, cx, 96,  "NO ARCADE SCORES YET", 0xFFFFu, 1);
+        draw_text_c(&a->font_small, fb, fw, fh, cx, 114, "PLAY ARCADE MODE!", 0xFFE0u, 1);
     } else {
         for (uint32_t i = 0; i < a->score_count && i < ARC_MAX_SCORES; ++i) {
             const NgageScoreEntry *e = &a->scores[i];
-            int ry = 61 + (int)i * 11;
+            int ry = 54 + (int)i * 13;
             int hi = ((int)i == (int)a->saved_row_idx);
-            if (hi) fb_fill(fb, fw, fh, 13, ry - 1, 150, 10, 0x1A86u);
+            if (hi) draw_text(&a->font_small, fb, fw, fh, 6, ry, ">", 0xFFE0u, 1);
             char row[40], nb[12];
             row[0] = '\0';
             if (i + 1u < 10u) str_cat(row, " ", sizeof(row));
@@ -978,7 +994,6 @@ static NOINLINE void render_top10_screen(NgageArcadeState *a, uint16_t *fb, int 
             draw_text(&a->font_small, fb, fw, fh, 15, ry, row, (hi || i == 0u) ? 0xFFE0u : 0xFFFFu, 1);
         }
     }
-    draw_text_c(&a->font_small, fb, fw, fh, cx, 196, footer, 0xFFFFu, 1);
 }
 
 /* ============================================================================
@@ -1673,7 +1688,7 @@ void ngage_gamescreen_render(void *gs_plus4) {
             if (a->phase == PHASE_CONTINUE)      render_continue_screen(a, fb, fw, fh);
             else if (a->phase == PHASE_RESULTS)  render_results_screen(a, fb, fw, fh);
             else if (a->phase == PHASE_INITIALS) render_initials_screen(a, fb, fw, fh);
-            else if (a->phase == PHASE_TOP10)    render_top10_screen(a, fb, fw, fh, "OK / BACK: MAIN MENU");
+            else if (a->phase == PHASE_TOP10)    render_top10_screen(a, fb, fw, fh);
         }
         return;
     }
@@ -1709,8 +1724,7 @@ void ngage_gamescreen_render(void *gs_plus4) {
         }
     }
 
-    /* 2. Beveled bottom Arcade HUD strip (176x12 at y=196) */
-    blit_surf_full(a->is_alien ? a->surf_bar_alien : a->surf_bar_army, fb, fw, fh, 0, fh - 12, 0);
+    /* 2. Floating outlined Arcade telemetry along the bottom edge (zero solid bar) */
     int rem = a->stage_quota - a->stage_kills;
     if (rem < 0) rem = 0;
     int loop_num = (a->stage_idx >> 2) + 1;
@@ -1726,21 +1740,18 @@ void ngage_gamescreen_render(void *gs_plus4) {
         str_cat(b3, " /", sizeof(b3)); fmt_u32(nb, (uint32_t)(a->continues_used + 1), 1); str_cat(b3, nb, sizeof(b3));
     }
     int ty = fh - 10;
-    draw_text_c(&a->font_small, fb, fw, fh, 29,  ty, b1, a->is_alien ? 0x07FFu : 0x3FE0u, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, 91,  ty, b2, 0xFFE0u, 1);
-    draw_text_c(&a->font_small, fb, fw, fh, 149, ty, b3, 0xFFFFu, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, 28,  ty, b1, a->is_alien ? 0x07FFu : 0x3FE0u, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, 88,  ty, b2, 0xFFE0u, 1);
+    draw_text_c(&a->font_small, fb, fw, fh, 148, ty, b3, 0xFFFFu, 1);
 
     /* 3. Mission Card (first 3.2s) */
     if (a->mission_card_ms > 0u && a->phase == PHASE_PLAYING) {
         render_mission_card(a, fb, fw, fh);
     }
 
-    /* 4. Beveled Event Banner */
+    /* 4. Floating outlined Event Banner */
     if (a->banner_ms > 0u && a->banner_text[0]) {
-        int bx = (fw - 168) >> 1;
-        int by = fh - 30;
-        blit_surf_full(a->surf_banner, fb, fw, fh, bx, by, 1);
-        draw_text_c(&a->font_small, fb, fw, fh, fw >> 1, by + 4, a->banner_text, 0xFFE0u, 1);
+        draw_text_c(&a->font_small, fb, fw, fh, fw >> 1, fh - 26, a->banner_text, 0xFFE0u, 1);
     }
 }
 
@@ -1934,7 +1945,7 @@ void ngage_rankings_render(void *self) {
     int fw = 0, fh = 0;
     uint16_t *fb = get_backbuffer(&fw, &fh);
     if (fb && fw >= 176 && fh >= 208) {
-        render_top10_screen(a, fb, fw, fh, "BACK: OPTIONS MENU");
+        render_top10_screen(a, fb, fw, fh);
     }
 }
 

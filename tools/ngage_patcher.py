@@ -4,7 +4,7 @@
 Compiles src/ngage/arcade_patch.c to pure ARMv4 (ARM9TDMI) machine code, links &
 relocates it into the reclaimed dead AfoArenaScreen code cave (0x1000491C..0x1000BC00),
 updates Symbian 6.1 E32 code relocations for real-hardware relocation safety, repacks
-AFO.cfl with all 15 baked custom Arcade PCX assets + genuine-glyph ARCADE main menu
+AFO.cfl with 6 baked custom Arcade PCX assets + genuine-glyph ARCADE main menu
 pills (while cutting unused Campaign-only maps/layouts to reclaim ~1 MB), and emits
 strictly verified BPS v1 patches + a ready-to-test N-Gage MMC staging directory.
 
@@ -56,22 +56,14 @@ CAMPAIGN_CUT_PREFIXES = (
     "layout/select_level/",
 )
 
-# 15 original custom Arcade PCX assets from assets/arcade_pack/ to bake into AFO.cfl
+# 6 custom Arcade PCX assets from assets/arcade_pack/ to bake into AFO.cfl.
+# Canonical highscore_background.pcx stays untouched as the clean Earth-in-space backdrop.
 ARCADE_PACK_FILES = [
     "splash_afo.pcx",
-    "enterscore_background.pcx",
-    "highscore_background.pcx",
     "layout/fonts/arcade_small.pcx",
     "layout/fonts/arcade_big.pcx",
     "layout/game_screen/hud_time_3d_army.pcx",
     "layout/game_screen/hud_time_3d_alien.pcx",
-    "layout/arcade/mission_card_army.pcx",
-    "layout/arcade/mission_card_alien.pcx",
-    "layout/arcade/hud_bar_army.pcx",
-    "layout/arcade/hud_bar_alien.pcx",
-    "layout/arcade/banner_strip.pcx",
-    "layout/arcade/continue_bg.pcx",
-    "layout/arcade/results_bg.pcx",
     "layout/arcade/rank_badges.pcx",
 ]
 
@@ -716,7 +708,7 @@ def make_cfl3_zlib_block(raw: bytes) -> bytes:
 
 
 def build_arcade_cfl(canonical_cfl_path: str, arcade_pack_dir: str, out_cfl_path: str):
-    """Build patched N-Gage AFO.cfl: cut Campaign maps, replace menu pills, bake 15 custom PCX."""
+    """Build patched N-Gage AFO.cfl: cut Campaign maps, replace menu pills, bake 6 custom PCX."""
     src_data, src_meta, entries = cfl3_tool.parse_cfl3(canonical_cfl_path)
 
     # Index canonical entries case-insensitively for menu pill extraction
@@ -857,7 +849,7 @@ def cmd_build(args):
         if os.path.isfile(ep):
             shutil.copy2(ep, os.path.join(mmc_app_dir, extra))
 
-    print("[3/4] Baking 15 custom PCX assets + ARCADE pills into AFO.cfl (cutting Campaign maps)...")
+    print("[3/4] Baking 6 custom PCX assets + ARCADE pills into AFO.cfl (cutting Campaign maps)...")
     cfl_src, cfl_patched, cfl_info = build_arcade_cfl(cfl_src_path, arcade_pack_dir, cfl_mmc_path)
 
     print("[4/4] Generating and round-trip verifying BPS v1 patches...")

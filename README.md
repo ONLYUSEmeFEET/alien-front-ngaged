@@ -120,13 +120,14 @@ Pass `--list` to browse all `.ADX` tracks on your disc, or override individual s
 
 ## Nokia N-Gage `.bps` Hardware & Emulator Patch
 
-`AlienFront-Arcade-NGage-BPS.zip` patches your own canonical `AF.APP` and `AFO.cfl` into a restored Nokia N-Gage *Alien Front Arcade* MMC folder playable on real hardware or EKA2L1:
+The standalone Nokia N-Gage patch (**v1.1**) is hosted at [ONLYUSEmeFEET/game-patches/alien-front-arcade](https://github.com/ONLYUSEmeFEET/game-patches/tree/main/alien-front-arcade) and mirrored in [patches/ngage/](patches/ngage/) with [patches/ngage/README.md](patches/ngage/README.md). It patches your own canonical `AF.APP` and `AFO.cfl` into a restored *Alien Front Arcade* MMC folder playable on real hardware or EKA2L1:
 
 ```powershell
-python ngage_patcher.py --af-app path\to\AF.APP --cfl path\to\AFO.cfl --out patched_mmc
+python tools/ngage_patcher.py apply --source path\to\AF.APP --patch patches\ngage\alien_front_arcade_af_app.bps --output patched_mmc\System\Apps\AFO\AF.APP
+python tools/ngage_patcher.py apply --source path\to\AFO.cfl --patch patches\ngage\alien_front_arcade_afo_cfl.bps --output patched_mmc\System\Apps\AFO\AFO.cfl
 ```
 
-You can also apply `alien_front_arcade_af_app.bps` and `alien_front_arcade_afo_cfl.bps` with desktop Flips or browser patchers such as RomPatcher.js.
+You can also apply both `.bps` files with desktop Flips or browser patchers such as RomPatcher.js.
 
 ## Building from Source
 
